@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: ${CLINIC_DB_URL:jdbc:mysql://127.0.0.1:3306/cloud_clinic?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${CLINIC_DB_USER:clinic}
+    password: ${CLINIC_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 32
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  jackson:
+    time-zone: UTC
+server:
+  address: ${CLINIC_BIND:127.0.0.1}
+  port: ${CLINIC_PORT:8080}
+  error:
+    include-message: never
+clinic:
+  demo-password: ${CLINIC_DEMO_PASSWORD}
