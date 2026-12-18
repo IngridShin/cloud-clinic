@@ -1,0 +1,52 @@
+Source runtime: dc77b1e950c02ebfb1cb4ef95d6b112d403a6d5d
+Java 17: 8 JUnit tests, 0 errors/failures. Vue production build: PASS.
+Actual Linux / MySQL 8 / Chromium 158; controlled A18 HTTP fixture only.
+Using MySQL 8.4.13 on dedicated random-password test DB.
+PASS login → query → book → check-in card → cancel → capacity restored; same-key recovery/replay and restricted ownership
+PASS last slot: 20 independent accounts, 1 success, 19 SLOT_FULL, 0 remaining
+PASS SQL: exactly one active booking for the contended slot; one release event for ten cancellation retries.
+PASS A18 CONTROLLED TIMEOUT manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED UNAVAILABLE manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED LOW_SCORE manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED NO_MATCH manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED INVALID_TAG manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED RETIRED_DURING_CALL manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED MODEL_CHANGED manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED DIGEST_MISSING manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED MODEL_MISSING manual lookup, unchanged capacity/appointments/holds
+PASS N01: 23 base tables + resolved_grant view; legacy collection/derived inbox columns absent, key uniqueness and referential integrity enforced.
+PASS N02: requested scopes remain independent from approved subset; retry cannot expand/revive approval, read-only grant cannot book.
+PASS N03: direct and request-backed grants resolve identical subjects, while exclusive origin is also enforced by MySQL.
+PASS N04: published tags isolated by rule/version, duplicate input collapsed, reasons/versions not repeated, legacy admin tag display preserved.
+PASS N05: invalid member rolls back its parent and prior detail row in one MySQL transaction.
+PASS A01 rule version, fallback, same-department comparison; staff-only publish
+PASS A02 alternatives identify changed dates and keep other filters
+PASS A03/A12 non-reserving subscription, single notification, patient-specific fulfillment
+PASS A14 pending list isolated, no preapproval access, duplicate approval reuses grant
+PASS A04/A07 proxy booking and lost-response recovery, two distinct recipients
+PASS A16/A06 refresh, owner-only abandonment of proxy hold, repeated release safe
+PASS A11 revoked proxy cannot view/confirm; failed hold restored exactly once
+PASS A05/A09 atomic swap; lost confirm response and ten replays return original new ID
+PASS A11 record creator changes on a patient-confirmed reschedule
+PASS A08/A13 capacity floor, latest campus/department default, override and null clear
+PASS A15 all incoming occupation blocked, original survives and may reschedule out
+PASS A06/A10 cutoff expiry preserves original; racing confirm/abandon produces one terminal outcome
+All functional acceptance groups passed. Actual server and MySQL, not an in-memory mock.
+PASS A10: overlapping repeated confirmations + scheduled cleanup, both orderings around actual server cutoff; original/target occupancy checked.
+PASS NF05 outbox retry: simulated inbox write failed, booking remained active, same event subsequently delivered once.
+PASS A06 database write rollback: both halves rolled back, operation marked definite failure, original survives, target released exactly once.
+PASS 20 distinct MySQL connection IDs simultaneously waiting for the same slot row; 1 success, 19 full, SQL count 1.
+PASS NF04: unique mock free-text marker absent from backend application log.
+NF01 200 queries, 20 workers, 100 doctors / 10000 slots: correct=200, correct within 2s=200, p50=0.285s, p95=0.473s, max=0.559s
+PASS UI A01/A07: guided triage, doctor comparison, drop committed HTTP response, reload and recover same booking via original key
+PASS UI A05/A08/A09/A16: open original appointment, lock, find hold after reload, confirm swap, cancel verified new booking
+PASS UI A03/A14/NF04: standby, proxy application → owner consent, logout clears session, switching patient discards old draft
+PASS UI busy/logout: patient-switch read in flight disables logout; after refresh one click clears session.
+PASS UI F13: staff preview and confirm write; 390px viewport, no horizontal overflow or uncaught JS errors.
+Local validation complete. Test database is disposable.
+Real Ollama run:
+REAL cold default-budget response: FALLBACK TIMEOUT 3034 ms
+Read-only neutral application-prompt warm-up, ms: 8597
+PASS A17 REAL Qwen -> 全科门诊 ['复诊'] rule-g:1 score 0.95 observed UI response ms 1986
+PASS real Compose v2.39.4 config: public 127.0.0.1:8090, private model, threshold .90, deadline 3000ms
+PASS PowerShell 7.4.13 parser and simulated bootstrap calls: AI, -NoAI, preserve .env, restore environment (not Windows runtime)

@@ -42,8 +42,12 @@ python3 "$ROOT/tests/smoke.py" || { tail -45 "$WORK/app.log";exit 1; }
 test "$(sql -Nse "SELECT COUNT(*) FROM appointment WHERE slot_id='s3' AND status='ACTIVE'")" = 1
 test "$(sql -Nse "SELECT COUNT(*) FROM outbox_event WHERE event_type='CANCEL_RELEASE' AND slot_id='s1'")" = 1
 echo 'PASS SQL: exactly one active booking for the contended slot; one release event for ten cancellation retries.'
-if [[ -n "${CLINIC_EXTRA_TEST:-}" ]]; then python3 "$CLINIC_EXTRA_TEST"; fi
+if [[ -n "${CLINIC_EXTRA_TEST:-}" ]]; then
+    python3 "$CLINIC_EXTRA_TEST"
+    if grep -Fq '虚构验收标识' "$WORK/app.log"; then echo "Unexpected semantic input in backend log"; exit 1; fi
+fi
 if [[ "${CLINIC_FULL_TEST:-0}" = 1 ]]; then
+    python3 "$ROOT/tests/normalization.py"
     python3 "$ROOT/tests/acceptance.py"
     python3 "$ROOT/tests/expiry-race.py"
     python3 "$ROOT/tests/failure-recovery.py"

@@ -40,7 +40,7 @@ public class Delivery {
   void deliver(String eid) {
     var e = d.one("select * from outbox_event where id=? for update", eid);
     if (Boolean.TRUE.equals(e.get("done")) || "1".equals(st(e, "done"))) return;
-    String type = st(e, "event_type"), rid = st(e, "ref_id");
+    String type = st(e, "event_type");
     var recipients = new LinkedHashSet<String>();
     if (type.endsWith("_RELEASE")) {
       var slot = s.get(st(e, "slot_id"));
@@ -55,9 +55,10 @@ public class Delivery {
                     + " su.expires_at>utc_timestamp(6) and su.department_id=? and (su.doctor_id is"
                     + " null or su.doctor_id=?) and ? between su.day_from and su.day_to and"
                     + " su.period=? and (su.actor_id=p.account_id or exists(select 1 from"
-                    + " access_grant g where g.id=su.grant_id and g.patient_id=su.patient_id and"
-                    + " g.proxy_id=su.actor_id and g.status='ACTIVE' and"
-                    + " g.expires_at>utc_timestamp(6) and find_in_set('SUBSCRIBE',g.scopes)>0))",
+                    + " resolved_grant g join access_grant_scope gs on gs.grant_id=g.id where"
+                    + " g.id=su.grant_id and g.patient_id=su.patient_id and g.proxy_id=su.actor_id"
+                    + " and g.status='ACTIVE' and g.expires_at>utc_timestamp(6) and"
+                    + " gs.scope_code='SUBSCRIBE'))",
                 e.get("created_at"),
                 slot.get("departmentId"),
                 slot.get("doctorId"),
@@ -65,8 +66,6 @@ public class Delivery {
                 slot.get("period"));
         for (var r : rows) recipients.add(st(r, "actor_id"));
       }
-      type = "SLOT_AVAILABLE";
-      rid = st(e, "slot_id");
     } else {
       recipients.add(st(e, "actor_id"));
       recipients.add(
@@ -76,13 +75,11 @@ public class Delivery {
     }
     for (String recipient : recipients)
       d.db.update(
-          "insert into inbox_message(id,event_id,recipient_id,kind,ref_id) values(?,?,?,?,?) on"
+          "insert into inbox_message(id,event_id,recipient_id) values(?,?,?) on"
               + " duplicate key update is_read=inbox_message.is_read",
           id("msg"),
           eid,
-          recipient,
-          type,
-          rid);
+          recipient);
     d.db.update(
         "update outbox_event set done=true,attempts=attempts+1,last_error=null where id=?", eid);
   }
@@ -95,8 +92,9 @@ public class Delivery {
     d.db.update(
         "update subscription su join patient p on p.id=su.patient_id set su.status='WITHDRAWN'"
             + " where su.status='WAITING' and su.actor_id<>p.account_id and not exists(select 1"
-            + " from access_grant g where g.id=su.grant_id and g.proxy_id=su.actor_id and"
-            + " g.patient_id=su.patient_id and g.status='ACTIVE' and g.expires_at>utc_timestamp(6)"
-            + " and find_in_set('SUBSCRIBE',g.scopes)>0)");
+            + " from resolved_grant g join access_grant_scope gs on gs.grant_id=g.id where"
+            + " g.id=su.grant_id and g.proxy_id=su.actor_id and g.patient_id=su.patient_id and"
+            + " g.status='ACTIVE' and g.expires_at>utc_timestamp(6) and"
+            + " gs.scope_code='SUBSCRIBE')");
   }
 }

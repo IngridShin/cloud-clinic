@@ -122,9 +122,10 @@ public class Identity implements ApplicationRunner {
     if (a.self(pid)) return true;
     if (a.patient() == null) return false;
     return d.exists(
-        "select id from access_grant where proxy_id=? and patient_id=? and status='ACTIVE' and"
-            + " expires_at>utc_timestamp(6) and FIND_IN_SET(?,scopes)>0"
-            + (lock ? " for share" : ""),
+        "select live.id from access_grant live join resolved_grant g on g.id=live.id join"
+            + " access_grant_scope s on s.grant_id=live.id where g.proxy_id=? and g.patient_id=?"
+            + " and live.status='ACTIVE' and live.expires_at>utc_timestamp(6) and s.scope_code=?"
+            + (lock ? " for share of live" : ""),
         a.id,
         pid,
         scope);

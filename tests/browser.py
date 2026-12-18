@@ -1,6 +1,6 @@
 """Real Chromium UI walk-through. Required extras: Python Playwright, Chromium, frontend npm ci."""
 
-import os, subprocess, time, shutil, urllib.request
+import os, re, subprocess, time, shutil, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from smoke import call, login, today, key
@@ -163,14 +163,35 @@ try:
             "button", name="选择时段"
         ).click()
         expect(page.get_by_text("预约前核对")).to_be_visible()
-        page.locator(".who select").select_option("p18")
+        # Hold one legitimate read so a fast backend cannot hide the former busy/logout race.
+        bookings_read = re.compile(r"/api/v1/appointments\?patientId=p18(?:&|$)")
+        held = []
+        page.route(bookings_read, lambda route: held.append(route))
+        with page.expect_request(lambda r: bool(bookings_read.search(r.url))):
+            page.locator(".who select").select_option("p18")
         expect(page.get_by_text("预约前核对")).not_to_be_visible()
+        logout_button = page.get_by_role("button", name="退出", exact=True)
+        expect(logout_button).to_be_disabled()
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(10)
+        assert len(held) == 1
+        with page.expect_response(lambda r: bool(bookings_read.search(r.url))):
+            held[0].continue_()
+        page.unroute(bookings_read)
+        expect(logout_button).to_be_enabled()
         assert page.evaluate("sessionStorage.getItem('cloud-clinic-v1:draft')===null")
         print(
             "PASS UI A03/A14/NF04: standby, proxy application → owner consent, logout clears session, switching patient discards old draft",
             flush=True,
         )
-        page.get_by_role("button", name="退出", exact=True).click()
+        logout_button.click()
+        expect(page.get_by_role("button", name="登录演示账号")).to_be_visible()
+        print(
+            "PASS UI busy/logout: patient-switch read in flight disables logout; after refresh one click clears session.",
+            flush=True,
+        )
         loginUI(page, "staff")
         expect(page.get_by_role("heading", name="门诊配置台")).to_be_visible()
         page.get_by_label("默认指引").fill("演示预览｜提前十分钟｜咨询大厅")

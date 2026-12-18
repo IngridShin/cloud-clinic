@@ -15,10 +15,12 @@ import org.springframework.web.bind.annotation.*;
 public class TriageApi {
   final Data d;
   final Identity i;
+  final RuleCatalog rules;
 
-  public TriageApi(Data d, Identity i) {
+  public TriageApi(Data d, Identity i, RuleCatalog rules) {
     this.d = d;
     this.i = i;
+    this.rules = rules;
   }
 
   @PostMapping("/triage")
@@ -30,59 +32,40 @@ public class TriageApi {
             : List.<String>of();
     if (text.length() > 500 || (tags.isEmpty() && text.isBlank())) throw Problem.bad("text / tags");
     String input = (text + " " + String.join(" ", tags)).toLowerCase(Locale.ROOT);
-    var out = new LinkedHashMap<String, Map<String, Object>>();
-    var versions = new ArrayList<String>();
-    for (var r :
-        d.db.queryForList(
-            "select r.id,r.version,r.tags,r.reason,dp.id as"
-                + " did,dp.name,coalesce(nullif(dp.scope,''),'待咨询') as scope from triage_rule r"
-                + " join department dp on dp.id=r.department_id where r.status='PUBLISHED' and"
-                + " dp.status='ACTIVE' order by dp.id,r.id")) {
-      var hit =
-          Arrays.stream(st(r, "tags").split(","))
-              .filter(t -> input.contains(t.toLowerCase(Locale.ROOT)))
-              .toList();
-      if (!hit.isEmpty()) {
-        var item =
-            out.computeIfAbsent(
-                st(r, "did"),
-                k ->
-                    m(
-                        "departmentId",
-                        k,
-                        "name",
-                        r.get("name"),
-                        "scope",
-                        r.get("scope"),
-                        "matched",
-                        new TreeSet<String>(),
-                        "reasons",
-                        new ArrayList<String>()));
-        ((Set<String>) item.get("matched")).addAll(hit);
-        ((List<String>) item.get("reasons")).add(st(r, "reason"));
-        versions.add(st(r, "id") + ":" + r.get("version"));
-      }
-    }
+    var result =
+        RuleCatalog.select(rules.current(), tag -> input.contains(tag.toLowerCase(Locale.ROOT)));
     return ok(
         m(
             "items",
-            out.values(),
+            result.items(),
             "version",
-            String.join(",", versions),
+            result.version(),
             "fallback",
-            out.isEmpty() ? "未匹配到已发布的演示规则。请查看科室目录，或咨询院区服务台。" : null));
+            result.items().isEmpty() ? "未匹配到已发布的演示规则。请查看科室目录，或咨询院区服务台。" : null));
   }
 
   @GetMapping("/admin/rules")
   ResponseEntity<?> rules(HttpServletRequest r) {
     i.actor(r).staff();
-    return ok(
-        m(
-            "items",
-            d.db.queryForList(
-                "select id as ruleId,department_id as departmentId,tags,reason,status,version from"
-                    + " triage_rule order by id,version desc")));
+    // GET historically exposes a display string. Parent and tags now come from one joined read.
+    var records = new LinkedHashMap<RuleVersion, Map<String, Object>>();
+    var labels = new HashMap<RuleVersion, StringJoiner>();
+    for (var row :
+        d.db.queryForList(
+            "select r.id as ruleId,r.department_id as"
+                + " departmentId,r.reason,r.status,r.version,t.tag from triage_rule r join"
+                + " triage_rule_tag t on t.rule_id=r.id and t.version=r.version order by"
+                + " r.id,r.version desc,t.display_order")) {
+      var key = new RuleVersion(st(row, "ruleId"), ((Number) row.get("version")).intValue());
+      String tag = (String) row.remove("tag");
+      records.putIfAbsent(key, row);
+      labels.computeIfAbsent(key, k -> new StringJoiner(",")).add(tag);
+    }
+    records.forEach((key, row) -> row.put("tags", labels.get(key).toString()));
+    return ok(m("items", records.values()));
   }
+
+  record RuleVersion(String id, int version) {}
 
   @PostMapping("/admin/rules")
   ResponseEntity<?> draft(HttpServletRequest r, @RequestBody Map<String, Object> b) {
@@ -95,8 +78,8 @@ public class TriageApi {
             t -> {
               String dep = req(b, "departmentId", 48), reason = req(b, "reason", 500);
               var tags = strings(b, "tags", 20);
-              String joined = String.join(",", tags);
-              if (joined.length() > 700) throw Problem.bad("tags");
+              int displayLength = tags.stream().mapToInt(String::length).sum() + tags.size() - 1;
+              if (displayLength > 700) throw Problem.bad("tags");
               d.one("select id from department where id=?", dep);
               String id = b.containsKey("ruleId") ? req(b, "ruleId", 48) : id("rule");
               var old =
@@ -109,7 +92,20 @@ public class TriageApi {
                 throw Problem.conflict("DRAFT_EXISTS", "请先处理现有草稿。");
               int v = old.isEmpty() ? 1 : ((Number) old.get(0).get("version")).intValue() + 1;
               d.db.update(
-                  "insert into triage_rule values(?,?,?,?,?,'DRAFT')", id, v, dep, joined, reason);
+                  "insert into triage_rule(id,version,department_id,reason,status)"
+                      + " values(?,?,?,?,'DRAFT')",
+                  id,
+                  v,
+                  dep,
+                  reason);
+              for (int n = 0; n < tags.size(); n++)
+                d.db.update(
+                    "insert into triage_rule_tag(rule_id,version,tag,display_order)"
+                        + " values(?,?,?,?)",
+                    id,
+                    v,
+                    tags.get(n),
+                    n + 1);
               d.audit(a.id(), "RULE_DRAFT", id, v);
               return m("ruleId", id, "version", v, "status", "DRAFT");
             }));

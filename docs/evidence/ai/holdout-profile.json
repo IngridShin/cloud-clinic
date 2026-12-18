@@ -1,0 +1,368 @@
+{
+  "type": "Real Ollama via Spring HTTP; synthetic evaluation, not clinical validation",
+  "model": "qwen3:4b-instruct",
+  "modelManifestSha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+  "promptVersion": "labels-v2",
+  "split": "holdout",
+  "measuredAtUTC": "2026-12-18T03:19:12.764911+00:00",
+  "acquisitionTimeoutMs": 20000,
+  "acquisitionThreshold": 0.0,
+  "metrics": [
+    {
+      "threshold": 0.9,
+      "total": 20,
+      "recommended": 12,
+      "wrong": [],
+      "shouldAbstainButRecommended": [],
+      "wrongDepartment": [],
+      "wrongLabelWithRightDepartment": [],
+      "correct": 12,
+      "coverage": 0.6,
+      "riskAmongRecommended": 0.0
+    }
+  ],
+  "outcomes": {
+    "MATCH": 13,
+    "NO_MATCH": 6,
+    "MULTIPLE_INTENTS": 1
+  },
+  "records": [
+    {
+      "id": "H01",
+      "family": "review-plan",
+      "acceptable": [
+        "复诊"
+      ],
+      "expectedDept": "general",
+      "tags": [
+        "复诊"
+      ],
+      "depts": [
+        "general"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-g:1",
+      "elapsedMs": 10313
+    },
+    {
+      "id": "H02",
+      "family": "review-plan",
+      "acceptable": [
+        "复诊"
+      ],
+      "expectedDept": "general",
+      "tags": [
+        "复诊"
+      ],
+      "depts": [
+        "general"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-g:1",
+      "elapsedMs": 2489
+    },
+    {
+      "id": "H03",
+      "family": "review-plan",
+      "acceptable": [
+        "复诊"
+      ],
+      "expectedDept": "general",
+      "tags": [
+        "复诊"
+      ],
+      "depts": [
+        "general"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-g:1",
+      "elapsedMs": 2197
+    },
+    {
+      "id": "H04",
+      "family": "wellness-prevention",
+      "acceptable": [
+        "健康咨询"
+      ],
+      "expectedDept": "general",
+      "tags": [
+        "健康咨询"
+      ],
+      "depts": [
+        "general"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-g:1",
+      "elapsedMs": 2443
+    },
+    {
+      "id": "H05",
+      "family": "wellness-prevention",
+      "acceptable": [
+        "健康咨询"
+      ],
+      "expectedDept": "general",
+      "tags": [
+        "健康咨询"
+      ],
+      "depts": [
+        "general"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-g:1",
+      "elapsedMs": 2094
+    },
+    {
+      "id": "H06",
+      "family": "family-medicine",
+      "acceptable": [
+        "全科"
+      ],
+      "expectedDept": "general",
+      "tags": [
+        "全科"
+      ],
+      "depts": [
+        "general"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-g:1",
+      "elapsedMs": 2305
+    },
+    {
+      "id": "H07",
+      "family": "family-medicine",
+      "acceptable": [
+        "全科"
+      ],
+      "expectedDept": "general",
+      "tags": [
+        "全科"
+      ],
+      "depts": [
+        "general"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-g:1",
+      "elapsedMs": 16238
+    },
+    {
+      "id": "H08",
+      "family": "joint-specialty",
+      "acceptable": [
+        "关节"
+      ],
+      "expectedDept": "joint",
+      "tags": [
+        "关节"
+      ],
+      "depts": [
+        "joint"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-j:1",
+      "elapsedMs": 3678
+    },
+    {
+      "id": "H09",
+      "family": "joint-specialty",
+      "acceptable": [
+        "关节"
+      ],
+      "expectedDept": "joint",
+      "tags": [
+        "关节"
+      ],
+      "depts": [
+        "joint"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-j:1",
+      "elapsedMs": 2794
+    },
+    {
+      "id": "H10",
+      "family": "sports-specialty",
+      "acceptable": [
+        "运动"
+      ],
+      "expectedDept": "joint",
+      "tags": [
+        "运动"
+      ],
+      "depts": [
+        "joint"
+      ],
+      "score": 0.95,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-j:1",
+      "elapsedMs": 2515
+    },
+    {
+      "id": "H11",
+      "family": "sports-specialty",
+      "acceptable": [
+        "运动"
+      ],
+      "expectedDept": "joint",
+      "tags": [
+        "运动"
+      ],
+      "depts": [
+        "joint"
+      ],
+      "score": 1.0,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-j:1",
+      "elapsedMs": 2395
+    },
+    {
+      "id": "H12",
+      "family": "mobility-follow",
+      "acceptable": [
+        "活动",
+        "关节"
+      ],
+      "expectedDept": "joint",
+      "tags": [
+        "活动"
+      ],
+      "depts": [
+        "joint"
+      ],
+      "score": 0.95,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-j:1",
+      "elapsedMs": 2288
+    },
+    {
+      "id": "H13",
+      "family": "unrelated-events",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [
+        "活动"
+      ],
+      "depts": [
+        "joint"
+      ],
+      "score": 0.3,
+      "status": "MATCH",
+      "reason": null,
+      "version": "rule-j:1",
+      "elapsedMs": 2415
+    },
+    {
+      "id": "H14",
+      "family": "unrelated-events",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [],
+      "depts": [],
+      "score": null,
+      "status": "FALLBACK",
+      "reason": "NO_MATCH",
+      "version": "",
+      "elapsedMs": 2099
+    },
+    {
+      "id": "H15",
+      "family": "mixed-reasons",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [],
+      "depts": [],
+      "score": null,
+      "status": "FALLBACK",
+      "reason": "MULTIPLE_INTENTS",
+      "version": "",
+      "elapsedMs": 5
+    },
+    {
+      "id": "H16",
+      "family": "mixed-reasons",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [],
+      "depts": [],
+      "score": null,
+      "status": "FALLBACK",
+      "reason": "NO_MATCH",
+      "version": "",
+      "elapsedMs": 1768
+    },
+    {
+      "id": "H17",
+      "family": "unknown-label",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [],
+      "depts": [],
+      "score": null,
+      "status": "FALLBACK",
+      "reason": "NO_MATCH",
+      "version": "",
+      "elapsedMs": 1816
+    },
+    {
+      "id": "H18",
+      "family": "unknown-label",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [],
+      "depts": [],
+      "score": null,
+      "status": "FALLBACK",
+      "reason": "NO_MATCH",
+      "version": "",
+      "elapsedMs": 1718
+    },
+    {
+      "id": "H19",
+      "family": "indeterminate",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [],
+      "depts": [],
+      "score": null,
+      "status": "FALLBACK",
+      "reason": "NO_MATCH",
+      "version": "",
+      "elapsedMs": 1708
+    },
+    {
+      "id": "H20",
+      "family": "indeterminate",
+      "acceptable": [],
+      "expectedDept": null,
+      "tags": [],
+      "depts": [],
+      "score": null,
+      "status": "FALLBACK",
+      "reason": "NO_MATCH",
+      "version": "",
+      "elapsedMs": 2102
+    }
+  ]
+}

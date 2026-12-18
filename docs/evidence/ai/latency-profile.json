@@ -1,0 +1,50 @@
+{
+  "profileTimeoutMs": 20000,
+  "fixture": "A17",
+  "records": [
+    {
+      "run": "cold",
+      "elapsedMs": 11687,
+      "status": "MATCH",
+      "score": 0.95,
+      "tags": [
+        "复诊"
+      ],
+      "version": "rule-g:1",
+      "reason": null
+    },
+    {
+      "run": "warm-1",
+      "elapsedMs": 1592,
+      "status": "MATCH",
+      "score": 0.95,
+      "tags": [
+        "复诊"
+      ],
+      "version": "rule-g:1",
+      "reason": null
+    },
+    {
+      "run": "warm-2",
+      "elapsedMs": 2193,
+      "status": "MATCH",
+      "score": 0.95,
+      "tags": [
+        "复诊"
+      ],
+      "version": "rule-g:1",
+      "reason": null
+    },
+    {
+      "run": "warm-3",
+      "elapsedMs": 1772,
+      "status": "MATCH",
+      "score": 0.95,
+      "tags": [
+        "复诊"
+      ],
+      "version": "rule-g:1",
+      "reason": null
+    }
+  ]
+}

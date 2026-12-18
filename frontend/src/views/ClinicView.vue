@@ -33,6 +33,7 @@ const route = useRoute(),
   patients = ref([]),
   detail = ref(null),
   selected = ref(read("draft")),
+  departmentSelect = ref(null),
   loginOpen = ref(false),
   confirmCancel = ref(false);
 const credentials = reactive({ account: "demo01", password: "" }),
@@ -180,6 +181,15 @@ async function changePatient() {
   await doctors();
   await list();
 }
+// Reusing the filter flow must never select a slot or create an appointment.
+async function chooseSemanticDepartment(id) {
+  if (busy.value || !deps.value.some((d) => d.departmentId === id)) return;
+  if (id === filters.departmentId) await run(list);
+  else filters.departmentId = id; // existing watcher fetches doctors and slots
+  notice.value = "已确认科室，可查看号源；尚未预约。";
+  await nextTick();
+  departmentSelect.value?.focus();
+}
 function select(s) {
   full.value = null;
   selected.value = s;
@@ -313,7 +323,12 @@ onMounted(() => run(init));
       </div>
       <div class="user">
         <span v-if="auth.user">{{ auth.user.name }}</span
-        ><button v-if="auth.user" class="ghost" @click="run(logout)">
+        ><button
+          v-if="auth.user"
+          class="ghost"
+          :disabled="busy"
+          @click="run(logout)"
+        >
           退出</button
         ><button v-else @click="loginOpen = true">登录演示账号</button>
       </div>
@@ -387,7 +402,11 @@ onMounted(() => run(init));
       </div>
       <form class="fields" @submit.prevent="run(list)">
         <label
-          >科室<select v-model="filters.departmentId">
+          >科室<select
+            aria-label="科室"
+            ref="departmentSelect"
+            v-model="filters.departmentId"
+          >
             <option v-for="d in deps" :value="d.departmentId">
               {{ d.name }}
             </option>
@@ -449,12 +468,15 @@ onMounted(() => run(init));
       :docs="docs"
       :slots="slots"
       :full="full"
+      :lookup-pending="busy"
       @department="
         (v) => {
           filters.departmentId = v;
           notice = '已选科室，返回上方查看相应号源。';
         }
       "
+      @ai-manual="departmentSelect?.focus()"
+      @ai-choose="chooseSemanticDepartment"
       @select="select"
       @login="loginOpen = true"
     />

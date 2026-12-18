@@ -42,7 +42,7 @@ export async function api(
       headers: {
         Accept: "application/json",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        ...(auth.user?.token
+        ...(auth.user?.token && path !== "/triage/semantic"
           ? { Authorization: "Bearer " + auth.user.token }
           : {}),
         ...(key ? { "Idempotency-Key": key } : {}),
