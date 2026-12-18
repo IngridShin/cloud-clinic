@@ -1,0 +1,32 @@
+Final smoke / A01–A16 / NF / Chromium release run
+2026-12-17 UTC · Synthetic, disposable data only
+4 JUnit tests, zero failures/errors. Maven package and Vite production build passed.
+
+Using MySQL 8.4.13 on dedicated random-password test DB.
+PASS login → query → book → check-in card → cancel → capacity restored; same-key recovery/replay and restricted ownership
+PASS last slot: 20 independent accounts, 1 success, 19 SLOT_FULL, 0 remaining
+PASS SQL: exactly one active booking for the contended slot; one release event for ten cancellation retries.
+PASS A01 rule version, fallback, same-department comparison; staff-only publish
+PASS A02 alternatives identify changed dates and keep other filters
+PASS A03/A12 non-reserving subscription, single notification, patient-specific fulfillment
+PASS A14 pending list isolated, no preapproval access, duplicate approval reuses grant
+PASS A04/A07 proxy booking and lost-response recovery, two distinct recipients
+PASS A16/A06 refresh, owner-only abandonment of proxy hold, repeated release safe
+PASS A11 revoked proxy cannot view/confirm; failed hold restored exactly once
+PASS A05/A09 atomic swap; lost confirm response and ten replays return original new ID
+PASS A11 record creator changes on a patient-confirmed reschedule
+PASS A08/A13 capacity floor, latest campus/department default, override and null clear
+PASS A15 all incoming occupation blocked, original survives and may reschedule out
+PASS A06/A10 cutoff expiry preserves original; racing confirm/abandon produces one terminal outcome
+All functional acceptance groups passed. Actual server and MySQL, not an in-memory mock.
+PASS A10: overlapping repeated confirmations + scheduled cleanup, both orderings around actual server cutoff; original/target occupancy checked.
+PASS NF05 outbox retry: simulated inbox write failed, booking remained active, same event subsequently delivered once.
+PASS A06 database write rollback: both halves rolled back, operation marked definite failure, original survives, target released exactly once.
+PASS 20 distinct MySQL connection IDs simultaneously waiting for the same slot row; 1 success, 19 full, SQL count 1.
+PASS NF04: unique mock free-text marker absent from backend application log.
+NF01 200 queries, 20 workers, 100 doctors / 10000 slots: correct=200, correct within 2s=200, p50=0.462s, p95=0.735s, max=0.789s
+PASS UI A01/A07: guided triage, doctor comparison, drop committed HTTP response, reload and recover same booking via original key
+PASS UI A05/A08/A09/A16: open original appointment, lock, find hold after reload, confirm swap, cancel verified new booking
+PASS UI A03/A14/NF04: standby, proxy application → owner consent, logout clears session, switching patient discards old draft
+PASS UI F13: staff preview and confirm write; 390px viewport, no horizontal overflow or uncaught JS errors.
+Local validation complete. Test database is disposable.

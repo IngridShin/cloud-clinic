@@ -6,6 +6,7 @@ const cat = ref({ departments: [], doctors: [], schedules: [] }),
   rules = ref([]),
   note = ref(""),
   busy = ref(false),
+  ready = ref(false),
   pending = ref(null);
 const dep = reactive({
   id: "general",
@@ -133,13 +134,16 @@ function editSchedule() {
     "调整排班 " + x.scheduleId,
   );
 }
-onMounted(() =>
-  run(async () => {
+async function bootstrap() {
+  if (auth.user?.role !== "STAFF") return;
+  await run(async () => {
     await reload();
     const first = cat.value.departments[0];
     if (first) fillDep(first);
-  }),
-);
+    ready.value = true;
+  });
+}
+onMounted(bootstrap);
 </script>
 <template>
   <section class="panel">
@@ -151,6 +155,10 @@ onMounted(() =>
       </div>
     </div>
     <p v-if="auth.user?.role !== 'STAFF'">请使用工作人员演示账号登录。</p>
+    <p v-else-if="!ready">
+      正在读取当前配置，完成后即可编辑。
+      <button v-if="!busy" class="ghost" @click="bootstrap">重新读取</button>
+    </p>
     <template v-else
       ><details open>
         <summary>科室、院区与默认报到指引</summary>

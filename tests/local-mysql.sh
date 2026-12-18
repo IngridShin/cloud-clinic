@@ -6,9 +6,19 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 : "${MYSQLD:=mysqld}" "${MYSQL:=mysql}" "${JAVA:=java}"
 : "${CLINIC_TEST_DB_PORT:=33317}" "${CLINIC_PORT:=18080}"
 export CLINIC_DISPOSABLE=1 CLINIC_TEST_DB_PORT CLINIC_PORT CLINIC_BASE="http://127.0.0.1:$CLINIC_PORT"
-WORK="$(mktemp -d)"; chmod 700 "$WORK"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cloud-clinic-test.XXXXXXXX")"; chmod 700 "$WORK"; : > "$WORK/.clinic-test-owned"
 dbpid=''; apppid=''
-cleanup(){ [[ -z "$apppid" ]] || kill "$apppid" 2>/dev/null || :; [[ -z "$dbpid" ]] || kill "$dbpid" 2>/dev/null || :; wait 2>/dev/null || :; }
+cleanup(){ [[ -z "$apppid" ]] || kill "$apppid" 2>/dev/null || :; [[ -z "$dbpid" ]] || kill "$dbpid" 2>/dev/null || :; wait 2>/dev/null || :;
+    if [[ "${CLINIC_KEEP_TEST_ARTIFACTS:-0}" = 1 ]]; then echo "Kept test files: $WORK";
+    else python3 - "$WORK" <<'CLEAN'
+from pathlib import Path
+import sys, shutil
+p=Path(sys.argv[1])
+if p.name.startswith('cloud-clinic-test.') and not p.is_symlink() and (p/'.clinic-test-owned').is_file():
+    shutil.rmtree(p)
+CLEAN
+    fi
+}
 trap cleanup EXIT
 extra=(); [[ -z "${MYSQL_BASEDIR:-}" ]] || extra+=("--basedir=$MYSQL_BASEDIR")
 "$MYSQLD" --no-defaults "${extra[@]}" --initialize-insecure --datadir="$WORK/data" --log-error="$WORK/mysql-init.log"
@@ -38,10 +48,13 @@ if [[ "${CLINIC_FULL_TEST:-0}" = 1 ]]; then
     python3 "$ROOT/tests/expiry-race.py"
     python3 "$ROOT/tests/failure-recovery.py"
     python3 "$ROOT/tests/connections.py"
+    PYTHONPATH="$ROOT/tests" python3 -c "from smoke import call; call('/triage','POST',{'text':'QA_PRIVATE_TEXT_88a32a'})"
+    if grep -Fq QA_PRIVATE_TEXT_88a32a "$WORK/app.log"; then echo 'Unexpected raw triage text in app log'; exit 1; fi
+    echo 'PASS NF04: unique mock free-text marker absent from backend application log.'
     sql < "$ROOT/tests/load-fixture.sql"
     [[ "$(sql -Nse "SELECT COUNT(*) FROM doctor WHERE department_id='load-dep'")" = 100 ]]
     [[ "$(sql -Nse "SELECT COUNT(*) FROM slot WHERE id LIKE 'load-sc-%'")" = 10000 ]]
     python3 "$ROOT/tests/performance.py"
 fi
 if [[ "${CLINIC_BROWSER_TEST:-0}" = 1 ]]; then python3 "$ROOT/tests/browser.py"; fi
-echo "Local validation complete. Temporary test files under $WORK."
+echo 'Local validation complete. Test database is disposable.'

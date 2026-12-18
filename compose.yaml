@@ -1,0 +1,37 @@
+name: cloud-clinic
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: cloud_clinic
+      MYSQL_USER: clinic
+      MYSQL_PASSWORD: ${CLINIC_DB_PASSWORD:?Set CLINIC_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${CLINIC_ROOT_PASSWORD:?Set CLINIC_ROOT_PASSWORD in .env}
+      TZ: UTC
+    volumes:
+      - clinic_db:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysql --protocol=TCP -h127.0.0.1 -u\"$${MYSQL_USER}\" -Dcloud_clinic -Nse 'SELECT COUNT(*) FROM slot' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 25s
+  backend:
+    build: ./backend
+    environment:
+      CLINIC_DB_URL: "jdbc:mysql://mysql:3306/cloud_clinic?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true"
+      CLINIC_DB_USER: clinic
+      CLINIC_DB_PASSWORD: ${CLINIC_DB_PASSWORD:?Set CLINIC_DB_PASSWORD in .env}
+      CLINIC_DEMO_PASSWORD: ${CLINIC_DEMO_PASSWORD:?Set CLINIC_DEMO_PASSWORD in .env}
+      CLINIC_BIND: 0.0.0.0
+    depends_on:
+      mysql:
+        condition: service_healthy
+  web:
+    build: ./frontend
+    depends_on: [backend]
+    ports: ["127.0.0.1:${CLINIC_WEB_PORT:-8088}:80"]
+volumes:
+  clinic_db:
