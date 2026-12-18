@@ -17,10 +17,12 @@ public class AppointmentStore {
     this.data = data;
   }
 
+  /** 只处理预约表读写，不负责决定谁能预约。lock 为 true 时读取行的同时锁住它直到事务结束。 */
   public Map<String, Object> find(String id, boolean lock) {
     return data.one("select * from appointment where id=?" + (lock ? " for update" : ""), id);
   }
 
+  /** 普通挂号的 source 为空；改约时新预约保存原预约号，用于沿链回查。 */
   public void insertActive(String id, String patient, String actor, String slot, String source) {
     data.db.update(
         "insert into appointment(id,patient_id,actor_id,slot_id,status,source_id)"

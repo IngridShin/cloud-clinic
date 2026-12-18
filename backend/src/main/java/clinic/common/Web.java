@@ -6,6 +6,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
 
+/** 统一成功和失败回执的结构，使不同页面用同一套逻辑处理 code 与 data。异常在这里转换为 HTTP 响应。 */
 @RestControllerAdvice
 public class Web {
   public static Map<String, Object> m(Object... kv) {

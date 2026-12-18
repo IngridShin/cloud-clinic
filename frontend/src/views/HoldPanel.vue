@@ -12,6 +12,7 @@ const dep = ref(p.detail.slot.departmentId),
   busy = ref(false),
   note = ref("");
 let timer = null;
+// 按服务器时钟与本机时钟的差值显示倒计时。显示为零只是提醒，锁是否有效以服务器判定为准。
 function tick() {
   if (hold.value)
     seconds.value = Math.max(
@@ -52,6 +53,7 @@ async function candidates() {
   ).items.filter((x) => x.slotId !== p.detail.slotId && x.remaining > 0);
   target.value = slots.value[0]?.slotId || "";
 }
+// 刷新后从预约详情的 activeHold 恢复，没有活动锁就清空旧面板，不能靠历史倒计时继续确认。
 async function refresh() {
   const h = p.detail.activeHold;
   if (!h) {
@@ -62,6 +64,7 @@ async function refresh() {
   diff.value = Date.parse(hold.value.serverTime) - Date.now();
   tick();
 }
+// 分两步：start 只保留新名额；swap 由用户确认后才在服务端把旧预约换成新预约。
 async function start() {
   await operation("/holds", {
     appointmentId: p.detail.appointmentId,
@@ -104,6 +107,7 @@ onMounted(() => {
   });
   timer = setInterval(tick, 500);
 });
+// 离开组件时停止定时器；否则再次打开会留下多份倒计时。
 onUnmounted(() => clearInterval(timer));
 </script>
 <template>

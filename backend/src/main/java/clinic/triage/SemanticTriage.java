@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+/** 辅助选科的只读入口。模型负责识别虚构诉求的标签；规则库负责决定有哪些科室可显示，而不是让模型“诊断”。 */
 @RestController
 @RequestMapping("/api/v1/triage")
 public final class SemanticTriage {
@@ -48,6 +49,7 @@ public final class SemanticTriage {
               + "(?:一件事|其一|一是).{1,100}(?:一件事|其二|二是)|"
               + "(?:既|想|要|需要|咨询|预约).{1,100}(?:也想|又要|又想|还要|还想|另外|都想约|都要约)");
 
+  /** 先取得可用标签，再检查模型返回的标签与分数；通过后重读规则，避免推理期间停用的科室重新出现。 */
   @PostMapping("/semantic")
   ResponseEntity<?> suggest(@RequestBody Map<String, Object> input) {
     if (input == null
@@ -92,6 +94,7 @@ public final class SemanticTriage {
     }
   }
 
+  /** 低分、超时或输出无效都返回可解释的手动入口，不返回伪造候选，也不创建预约。 */
   private ResponseEntity<?> fallback(String code) {
     String why =
         switch (code) {

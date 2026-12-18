@@ -10,6 +10,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 站内信收件箱。一个人能看到某条通知，不代表永远能打开对应预约；查详情时仍需重新鉴权。 */
 @RestController
 @RequestMapping("/api/v1/messages")
 public class MessageApi {

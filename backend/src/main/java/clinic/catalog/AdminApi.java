@@ -12,6 +12,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 维护目录与排班的管理入口，仅对管理岗位开放；门诊医生的接诊权限不能用来修改号源。 */
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminApi {
@@ -57,6 +58,7 @@ public class AdminApi {
                     + " s.schedule_id=sc.id order by sc.local_day desc,s.id limit 200")));
   }
 
+  /** 同时维护科室资料和所选院区的默认报到指引。停用影响新约，不删除已发生的预约。 */
   @PutMapping("/departments/{id}")
   ResponseEntity<?> department(
       HttpServletRequest r, @PathVariable String id, @RequestBody Map<String, Object> b) {
@@ -142,6 +144,7 @@ public class AdminApi {
     if (c.isAfter(earliest) || re.isAfter(earliest)) throw Problem.bad("退改截止不得晚于最早时段开始");
   }
 
+  /** 发布一份排班和它的多个时段。所有时段校验通过才提交，避免出现只有一半时段的排班。 */
   @PostMapping("/schedules")
   ResponseEntity<?> create(HttpServletRequest r, @RequestBody Map<String, Object> b) {
     var a = i.actor(r);
@@ -197,6 +200,7 @@ public class AdminApi {
             }));
   }
 
+  /** 修改排班时核对页面读取的版本号；他人已更新就提示刷新，不把旧页面覆盖到新数据上。 */
   @PatchMapping("/schedules/{id}")
   ResponseEntity<?> edit(
       HttpServletRequest r, @PathVariable String id, @RequestBody Map<String, Object> b) {
@@ -243,6 +247,7 @@ public class AdminApi {
                 int used =
                     ((Number) info.get("capacity")).intValue()
                         - ((Number) info.get("remaining")).intValue();
+                // 例如 5 个名额已有 3 笔预约和 1 个暂锁，容量至少是 4，不能缩到 3。
                 if (cap < used) throw Problem.conflict("CAPACITY_OCCUPIED", "容量小于有效预约与暂锁之和。");
                 d.db.update("update slot set capacity=? where id=?", cap, sid);
               }

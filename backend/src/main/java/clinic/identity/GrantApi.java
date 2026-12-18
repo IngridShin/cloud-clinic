@@ -10,6 +10,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 区分“请求代办”和“已经获准”。保存常用就诊人只便于下次选择，不会授予新的操作权限。 */
 @RestController
 @RequestMapping("/api/v1")
 public class GrantApi {
@@ -47,6 +48,7 @@ public class GrantApi {
     return e;
   }
 
+  /** 代办人提交期望的范围与期限，此时只新增待审批申请，不创建有效授权。 */
   @PostMapping("/grant-requests")
   ResponseEntity<?> request(HttpServletRequest r, @RequestBody Map<String, Object> b) {
     var a = i.actor(r);
@@ -102,6 +104,7 @@ public class GrantApi {
                 .toList()));
   }
 
+  /** 本人可以按申请审批或直接授权；基于申请时，批准范围必须是原范围的子集，期限不能延长。 */
   @PostMapping("/grants")
   ResponseEntity<?> approve(HttpServletRequest r, @RequestBody Map<String, Object> b) {
     var a = i.actor(r);
@@ -184,6 +187,7 @@ public class GrantApi {
                 .toList()));
   }
 
+  /** 撤销授权时一并停止依赖该授权的等待中订阅，防止撤销后仍向代办人发送新的余号提醒。 */
   @DeleteMapping("/grants/{id}")
   ResponseEntity<?> revoke(HttpServletRequest r, @PathVariable String id) {
     var a = i.actor(r);

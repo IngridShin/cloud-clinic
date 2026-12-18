@@ -78,6 +78,14 @@ public final class OllamaTags {
             .build();
   }
 
+  /**
+   * 把虚构描述和当前可用标签交给本地模型，只读取标签与分数。单次推理占用一个槽位；忙时立即回退。
+   *
+   * @param text 不含身份资料的虚构自然语言输入
+   * @param tags 数据库已发布的可选标签集合
+   * @return 一个标签（允许空）及 0 到 1 的语义匹配分数，并非临床概率
+   * @throws Unusable 模型被禁用、忙、超时、版本不对或输出不可用
+   */
   Prediction predict(String text, List<String> tags) throws Unusable {
     if (!enabled) throw new Unusable("AI_DISABLED");
     if (!capacity.tryAcquire()) throw new Unusable("BUSY");
@@ -177,6 +185,7 @@ public final class OllamaTags {
     }
   }
 
+  /** 只接受契约规定的 JSON 字段和整数分值，再换算到 0–1；模型的其他文本不能当成有效业务结果。 */
   static Prediction parse(ObjectMapper json, String inner) throws Unusable {
     try {
       var v = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(inner);

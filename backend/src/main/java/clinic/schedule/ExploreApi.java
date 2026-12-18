@@ -9,6 +9,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 在现有排班数据上提供医生比较和满号备选，只返回选择，不在这里创建预约或暂锁。 */
 @RestController
 @RequestMapping("/api/v1")
 public class ExploreApi {
@@ -34,6 +35,7 @@ public class ExploreApi {
     return all;
   }
 
+  /** 比较同科医生在筛选条件下的最早可约时间等信息；不能拿两个不同科的医生直接作此比较。 */
   @GetMapping("/comparisons")
   ResponseEntity<?> compare(
       @RequestParam List<String> doctorIds, @RequestParam Map<String, String> p) {
@@ -77,6 +79,7 @@ public class ExploreApi {
     return ok(m("items", out));
   }
 
+  /** 只放宽调用方允许改变的条件，并将变化一项项返给页面。患者确认前不会替换原来的选择。 */
   @GetMapping("/alternatives")
   ResponseEntity<?> alternatives(
       @RequestParam List<String> relax, @RequestParam Map<String, String> p) {

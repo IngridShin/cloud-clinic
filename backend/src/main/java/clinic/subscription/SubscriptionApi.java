@@ -11,6 +11,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 候补是“有余号时提醒”，不是排队占号。订阅绑定实际就诊人、订阅者、条件和截止日期。 */
 @RestController
 @RequestMapping("/api/v1/subscriptions")
 public class SubscriptionApi {
@@ -22,6 +23,7 @@ public class SubscriptionApi {
     this.d = d;
   }
 
+  /** 检查本人或代办订阅权限再保存。若该就诊人已有匹配的有效预约，直接把订阅标为已满足。 */
   @PostMapping
   ResponseEntity<?> create(HttpServletRequest r, @RequestBody Map<String, Object> b) {
     var a = i.actor(r);

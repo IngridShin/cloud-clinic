@@ -12,6 +12,10 @@ import java.util.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+/**
+ * 协调旧预约和新时段。暂锁只预留新名额，原预约在确认成功前一直有效。
+ * 读代码时区分三个编号：原预约 appointmentId、目标时段 targetSlotId、暂锁 holdId。
+ */
 @Service
 public class Holds {
   final Data d;
@@ -36,6 +40,7 @@ public class Holds {
       throw Problem.conflict("RESCHEDULE_CUTOFF", "已过改约截止；咨询：" + old.get("guide"));
   }
 
+  /** 仅把仍为 PENDING 的锁改为终态；只有真正改动一行时才生成释放事件，避免重复通知候补。 */
   void release(Map<String, Object> x, String state) {
     if (d.db.update(
             "update slot_hold set status=? where id=? and status='PENDING'", state, x.get("id"))
@@ -50,12 +55,14 @@ public class Holds {
     return out;
   }
 
+  /** 建立暂锁：锁住原预约并校验改约授权与新时段，再短暂占用目标名额。此时不生成新预约。 */
   public Map<String, Object> create(Actor a, Map<String, Object> x) {
     String aid = req(x, "appointmentId", 48), target = req(x, "targetSlotId", 48);
     var ri = b.row(aid, false);
     i.record(a, ri, "READ", true);
     i.record(a, ri, "RESCHEDULE", true);
     var r = b.row(aid, true);
+    b.mustBeBeforeArrival(aid);
     String original = st(r, "slot_id");
     if (original.equals(target)) throw Problem.bad("targetSlotId（不能是原时段）");
     var existing =
@@ -74,6 +81,7 @@ public class Holds {
     s.free(choice);
     b.assertNew(st(r, "patient_id"), target);
     var now = d.now();
+    // 暂锁上限是 120 秒；若原号更早截止或新时段更早开始，必须取其中最早的一刻。
     var expiry =
         List.of(
                 now.plusSeconds(120),
@@ -107,6 +115,7 @@ public class Holds {
         changes(old, choice));
   }
 
+  /** 返回暂锁状态和本账号可用动作。持有人能确认；本人查看代办人建立的锁时只能放弃。 */
   public Map<String, Object> view(Actor a, String id) {
     var h = h(id, false);
     var r = b.row(st(h, "appointment_id"), false);
@@ -140,6 +149,7 @@ public class Holds {
         changes(s.get(st(r, "slot_id")), s.get(st(h, "target_slot_id"))));
   }
 
+  /** 在同一事务内把目标名额从暂锁换成新预约，并把原号置为已改约；任一步失败不能只换一半。 */
   public Map<String, Object> confirm(Actor a, String id) {
     var init = h(id, false);
     if (!a.id().equals(init.get("actor_id"))) throw Problem.denied();
@@ -148,6 +158,7 @@ public class Holds {
     i.record(a, ri, "READ", true);
     i.record(a, ri, "RESCHEDULE", true);
     var r = b.row(aid, true);
+    b.mustBeBeforeArrival(aid);
     var h = h(id, true);
     String target = st(h, "target_slot_id"), original = st(r, "slot_id");
     s.departmentLock(target);
@@ -170,6 +181,7 @@ public class Holds {
     return m("oldId", aid, "newId", nid, "status", "ACTIVE");
   }
 
+  /** 只在服务端已判定本次确认失败后收尾。若只是客户端没收到回执，应先用原键查结果。 */
   public void definiteFailure(Actor a, String id) {
     var rows = d.db.queryForList("select * from slot_hold where id=?", id);
     if (rows.isEmpty() || !a.id().equals(rows.get(0).get("actor_id"))) return;
@@ -181,6 +193,7 @@ public class Holds {
     release(h, stamp(h.get("expires_at")).isAfter(d.now()) ? "FAILED" : "EXPIRED");
   }
 
+  /** 主动放弃只归还目标名额；这不是退号操作，原预约不能被一并取消。 */
   public Map<String, Object> abandon(Actor a, String id) {
     return d.tx.execute(
         t -> {
@@ -201,6 +214,7 @@ public class Holds {
         });
   }
 
+  /** 周期性回收超时暂锁。扫描只是找候选，真正释放前还要在事务锁内重查状态和时间。 */
   @Scheduled(fixedDelay = 1000)
   public void clean() {
     for (var init :

@@ -11,6 +11,10 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 
+/**
+ * 预约写操作共用的幂等层。幂等指同一意图重试仍得到原结果，而不是创建第二笔业务。
+ * 身份、请求标识、请求内容指纹分别回答：谁发的、是哪次、内容有没有被改。
+ */
 @Service
 public class Operations {
   final Data d;
@@ -21,6 +25,7 @@ public class Operations {
     this.identity = identity;
   }
 
+  /** 递归排序对象的键再计算指纹；字段排列不同的 JSON 对象不应被当成两种预约请求。 */
   static Object norm(Object v) {
     if (v instanceof Map<?, ?> m) {
       var r = new TreeMap<String, Object>();
@@ -41,6 +46,18 @@ public class Operations {
     return execute(a, key, action, args, success, work, () -> {});
   }
 
+  /**
+   * 登记操作并在事务中执行业务；如果已有终态则回放，不再调用 work。
+   *
+   * @param a 当前登录的操作者
+   * @param key 客户端为同一业务意图产生并在重试时复用的标识
+   * @param action 参与计算请求指纹的动作路径
+   * @param args 参与计算指纹的业务参数
+   * @param success 成功时的 HTTP 状态码
+   * @param work 需要与成功回执一同提交的业务操作
+   * @param failed 明确失败时需要执行的清理，如回收改约暂锁
+   * @return 首次执行或回放得到的 HTTP 回执
+   */
   public ResponseEntity<?> execute(
       Actor a,
       String key,
@@ -84,6 +101,7 @@ public class Operations {
     }
   }
 
+  /** 用独立事务登记已知失败；之前的业务事务已经回滚，旧的成功回执不能被失败覆盖。 */
   ResponseEntity<?> fail(Actor a, String key, String hash, Problem e, Runnable failed) {
     if (e.code.equals("KEY_CONFLICT")) throw e;
     return d.tx.execute(
@@ -116,6 +134,7 @@ public class Operations {
         k);
   }
 
+  /** 即使是回放成功回执，也要检查现在是否仍有权访问。缓存的旧结果不是永久的代办权限。 */
   void checkResult(Actor a, Map<String, Object> r, Map<String, Object> doc) {
     if (!"SUCCEEDED".equals(r.get("status")) || !(doc.get("data") instanceof Map<?, ?> val)) return;
     String kind = st(r, "op_kind");

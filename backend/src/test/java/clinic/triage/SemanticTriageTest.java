@@ -9,6 +9,7 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 
+/** 用可控的规则和模型返回值测试业务判断，不下载模型。它能证明回退条件正确，不能证明真实模型的识别效果。 */
 class SemanticTriageTest {
   static final String T = "虚构描述";
 
@@ -23,6 +24,7 @@ class SemanticTriageTest {
     return (Map<String, Object>) ((Map<?, ?>) e.getBody()).get("data");
   }
 
+  // 用不同于生产配置的固定分数测试“恰好等于阈值”和“略低于阈值”，重点是比较边界，不是拟合阈值。
   @Test
   void exactThresholdMatchesWithCatalogDataButLowOrUnknownDoesNot() throws Exception {
     var responses =
@@ -50,6 +52,7 @@ class SemanticTriageTest {
     }
   }
 
+  // 模拟推理期间规则变更，确保结果依据最新目录，而不是拿旧目录继续推荐。
   @Test
   void rechecksCatalogAfterModelAndRejectsPrivateFields() throws Exception {
     var snapshots =

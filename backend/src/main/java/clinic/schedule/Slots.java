@@ -8,6 +8,7 @@ import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
 
+/** 号源读写共用的查询口径。预约、改约和候补都通过同样的科室、时段和余号定义工作。 */
 @Service
 public class Slots {
   public final Data d;
@@ -16,6 +17,7 @@ public class Slots {
     this.d = d;
   }
 
+  // 可约数 = 时段容量 − 有效预约数 − 未过期的暂锁数。例：5 个名额减去 2 个预约和 1 个锁，余 2 个。
   public static final String AVAILABLE =
       "(s.capacity-(select count(*) from appointment a where a.slot_id=s.id and"
           + " a.status='ACTIVE')-(select count(*) from slot_hold h where h.target_slot_id=s.id and"
@@ -50,11 +52,13 @@ public class Slots {
     return convert(d.one("select " + FIELDS + BASE + " where s.id=?", id));
   }
 
+  /** 对目标科室加共享锁，防止“刚通过启用校验，写预约时科室却已经停用”的时间差。 */
   public void departmentLock(String slot) {
     var x = get(slot);
     d.one("select id from department where id=? for share", x.get("departmentId"));
   }
 
+  /** 去重后按编号固定顺序锁多个时段，减少两笔反方向改约相互等待的机会。 */
   public void lock(String... ids) {
     for (var id : Arrays.stream(ids).distinct().sorted().toList())
       d.one("select id from slot where id=? for update", id);
@@ -67,12 +71,14 @@ public class Slots {
       throw Problem.conflict("SLOT_CLOSED", "目标时段不再开放。");
   }
 
+  /** 开放且未到开始时间只是第一关；free 额外要求仍有名额。确认改约已持有暂锁，不应再扣一次。 */
   public void free(Map<String, Object> s) {
     open(s);
     if (((Number) s.get("remaining")).intValue() < 1)
       throw Problem.conflict("SLOT_FULL", "该时段已满，请选备选或登记候补。");
   }
 
+  /** 从同一套过滤条件生成总数和分页明细，避免页面显示的总条数与当前筛选条件对不上。 */
   public Map<String, Object> list(Map<String, String> p) {
     String dep = req(p, "departmentId", 48), from = req(p, "from", 10), to = req(p, "to", 10);
     LocalDate f = LocalDate.parse(from), t = LocalDate.parse(to);

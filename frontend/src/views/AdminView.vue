@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from "vue";
+import ClinicalReport from "./ClinicalReport.vue";
 import { api, auth, day } from "../api/http";
 const p = defineProps(["campuses"]);
 const cat = ref({ departments: [], doctors: [], schedules: [] }),
@@ -72,6 +73,7 @@ function fillDep(x) {
     status: x.status,
   });
 }
+// 预览保存请求的副本而不是表单引用，避免用户后来修改字段，导致“确认”的内容与看到的摘要不同。
 function preview(path, method, body, summary) {
   pending.value = {
     path,
@@ -112,6 +114,7 @@ function createSchedule() {
     "发布 " + f.date + " " + f.start + "–" + f.end + " 的新排班",
   );
 }
+// 改排班带上当前版本。服务端发现别人已先保存会拒绝，并要求刷新后重核。
 function editSchedule() {
   const x = cat.value.schedules.find((x) => x.slotId === change.key);
   if (!x) throw new Error("请选择排班时段。");
@@ -394,5 +397,6 @@ onMounted(bootstrap);
       </section></template
     >
     <p role="status" class="notice" v-if="note">{{ note }}</p>
+    <ClinicalReport />
   </section>
 </template>

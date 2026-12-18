@@ -17,9 +17,12 @@ import {
 } from "../api/http";
 import Explore from "./Explore.vue";
 import AccountCenter from "./AccountCenter.vue";
+import TransferDesk from "./TransferDesk.vue";
+import OutpatientDesk from "./OutpatientDesk.vue";
 import AdminView from "./AdminView.vue";
 import HoldPanel from "./HoldPanel.vue";
 import "../style-extra.css";
+// 这里负责串起患者端的选科、查号、预约与记录页；授权与院内六岗界面分别交给子组件。
 const full = ref(null);
 const route = useRoute(),
   router = useRouter(),
@@ -49,17 +52,51 @@ const credentials = reactive({ account: "demo01", password: "" }),
     },
   );
 const label = { ACTIVE: "有效", CANCELLED: "已取消", RESCHEDULED: "已改约" };
+// 前端按角色显示入口是为了让操作简单，不是授权证据；每次写入仍由后端检查真实岗位。
+const clinical = computed(() =>
+  [
+    "CASHIER",
+    "DOCTOR",
+    "EXAM",
+    "LAB",
+    "PROCEDURE",
+    "PHARMACY",
+    "ADMISSION",
+  ].includes(auth.user?.role),
+);
+const desks = [
+  ["cashier", "挂号收费"],
+  ["doctor", "林医生接诊"],
+  ["doctor2", "周医生接诊"],
+  ["doctor3", "秦医生接诊"],
+  ["exam", "检查"],
+  ["lab", "检验"],
+  ["procedure", "处置"],
+  ["pharmacy", "药房"],
+  ["admission", "东院区入院登记"],
+  ["admission2", "西院区入院登记"],
+];
+function enterDesk(id) {
+  credentials.account = id;
+  credentials.password = "";
+  loginOpen.value = true;
+  nextTick(() =>
+    document.querySelector('input[autocomplete="current-password"]')?.focus(),
+  );
+}
 const nav = computed(() =>
-  auth.user?.role === "STAFF"
-    ? [
-        ["", "公开查询"],
-        ["admin", "配置台"],
-      ]
-    : [
-        ["", "查号预约"],
-        ["records", "我的预约"],
-        ["account", "个人工作台"],
-      ],
+  clinical.value
+    ? [["outpatient", "院内工作台"]]
+    : auth.user?.role === "STAFF"
+      ? [
+          ["", "公开查询"],
+          ["admin", "配置台"],
+        ]
+      : [
+          ["", "查号预约"],
+          ["records", "我的预约"],
+          ["account", "个人工作台"],
+        ],
 );
 function tab() {
   return route.params.tab || "";
@@ -96,7 +133,7 @@ async function doctors() {
   ).items;
 }
 async function favorites() {
-  if (!auth.user || auth.user.role === "STAFF") return;
+  if (!auth.user || auth.user.role !== "PATIENT") return;
   patients.value = (await api("/patients")).items;
   if (!patients.value.some((x) => x.patientId === auth.patient)) {
     auth.patient = patients.value[0]?.patientId || "";
@@ -126,9 +163,11 @@ async function init() {
   await list();
   await favorites();
   await appointments();
+  if (clinical.value && tab() !== "outpatient") go("outpatient");
   if (tab() === "records" && typeof route.query.id === "string" && auth.user)
     await opened(route.query.id);
 }
+// 若本次登录切换了账号，上一位的草稿和待核实操作都不能沿用。
 async function login() {
   const data = await api("/sessions", "POST", credentials);
   if (auth.user?.accountId && auth.user.accountId !== data.accountId) {
@@ -140,9 +179,14 @@ async function login() {
   save("auth", data);
   credentials.password = "";
   loginOpen.value = false;
+  auth.patient = "";
   await favorites();
   await appointments();
-  if (data.role === "STAFF") go("admin");
+  if (clinical.value) {
+    selected.value = null;
+    save("draft", null);
+    go("outpatient");
+  } else if (data.role === "STAFF") go("admin");
   notice.value = "已登录 " + data.name;
 }
 async function logout() {
@@ -161,6 +205,7 @@ async function logout() {
   go("");
   notice.value = "已退出，草稿和操作键已清除。";
 }
+// 实际就诊人可能与当前账号不同。切换前先处理上笔业务，再清空筛选、草稿和旧记录。
 async function changePatient() {
   if (auth.pending) throw new Error("请先核实上次操作");
   save("patient", auth.patient);
@@ -182,6 +227,7 @@ async function changePatient() {
   await list();
 }
 // Reusing the filter flow must never select a slot or create an appointment.
+// 确认 AI 建议仅改变查询科室。只有用户之后选定具体时段并点击确认，才进入 book。
 async function chooseSemanticDepartment(id) {
   if (busy.value || !deps.value.some((d) => d.departmentId === id)) return;
   if (id === filters.departmentId) await run(list);
@@ -197,6 +243,7 @@ function select(s) {
   notice.value = "";
   if (!auth.user) loginOpen.value = true;
 }
+// 按钮提交的是就诊人和时段。operation 管理重试键，成功后根据服务器返回的预约号重新加载详情。
 async function book() {
   const x = await operation("/appointments", {
     patientId: auth.patient,
@@ -218,6 +265,7 @@ async function cancel() {
   await list();
   notice.value = "已取消，名额已归还。";
 }
+// 断网不代表预约失败：先查原操作键；找不到也不能擅自换新键再发，以免重复占号。
 async function recover(retry = false) {
   const p = auth.pending;
   if (!p) return;
@@ -279,6 +327,7 @@ async function recordFromMessage(id) {
   go("records");
   await opened(id);
 }
+// 通知不是号源凭证。点开时重查实时余号，被别人先约走便继续走满号/候补流程。
 async function slotFromMessage(id) {
   const s = await api("/slots/" + encodeURIComponent(id));
   go("");
@@ -336,9 +385,13 @@ onMounted(() => run(init));
   </header>
   <main class="shell">
     <div class="eyebrow">CLOUD CLINIC / 课程模拟</div>
-    <h1>门诊预约工作台</h1>
+    <h1>{{ clinical ? "院内门诊工作台" : "门诊预约工作台" }}</h1>
     <p class="lead">
-      先选合适的科室和到院时间，再核对信息。仅使用虚构资料，不提供诊断或支付。
+      {{
+        clinical
+          ? "按岗位接续同一次就诊，数据仅供实训模拟。"
+          : "先选合适的科室和到院时间，再核对信息。仅使用虚构资料，不提供诊断或真实支付。"
+      }}
     </p>
     <nav>
       <button
@@ -369,6 +422,22 @@ onMounted(() => run(init));
       <button @click="run(() => recover())">核实原操作</button>
       <button class="ghost" @click="run(() => recover(true))">原键重试</button>
     </section>
+    <details v-if="!auth.user && !loginOpen" class="panel">
+      <summary><b>院内岗位演示入口</b> · 门诊六岗及入院登记</summary>
+      <p>
+        先用患者账号预约。每次只以一个岗位登录；口令为启动时生成的本机演示口令。
+      </p>
+      <div class="fields">
+        <button
+          v-for="[id, label] in desks"
+          :key="id"
+          class="ghost"
+          @click="enterDesk(id)"
+        >
+          {{ label }} · {{ id }}
+        </button>
+      </div>
+    </details>
     <section v-if="loginOpen" class="panel">
       <h2>登录演示账号</h2>
       <p>
@@ -392,7 +461,16 @@ onMounted(() => run(init));
         </button>
       </form>
     </section>
-    <section v-if="!tab()" class="panel">
+    <TransferDesk
+      v-if="auth.user?.role === 'ADMISSION' && tab() === 'outpatient'"
+      registrar
+      :key="auth.user.accountId"
+    />
+    <OutpatientDesk
+      v-else-if="clinical && tab() === 'outpatient'"
+      :key="auth.user.accountId"
+    />
+    <section v-if="!clinical && !tab()" class="panel">
       <div class="section-head">
         <span class="step">01</span>
         <div>
@@ -462,7 +540,7 @@ onMounted(() => run(init));
       </div>
     </section>
     <Explore
-      v-if="!tab()"
+      v-if="!clinical && !tab()"
       :filters="filters"
       :deps="deps"
       :docs="docs"
@@ -480,7 +558,7 @@ onMounted(() => run(init));
       @select="select"
       @login="loginOpen = true"
     />
-    <section v-if="!tab() && selected" class="panel">
+    <section v-if="!clinical && !tab() && selected" class="panel">
       <h2>预约前核对</h2>
       <p>
         实际就诊人：{{
@@ -514,7 +592,7 @@ onMounted(() => run(init));
         返回筛选
       </button>
     </section>
-    <section v-if="tab() === 'records'" class="panel">
+    <section v-if="!clinical && tab() === 'records'" class="panel">
       <h2>我的预约</h2>
       <p v-if="!records.length">暂无记录；请检查已登录账号和就诊人。</p>
       <div v-for="a in records" :key="a.appointmentId" class="row">
@@ -533,11 +611,20 @@ onMounted(() => run(init));
         </p>
         <p>{{ detail.guide }}</p>
         <p>
+          到院核对：预约编号 <b class="op-code">{{ detail.appointmentId }}</b> ·
+          就诊人编号 <b>{{ detail.patientId }}</b>
+        </p>
+        <p v-if="detail.checkedIn" class="notice">
+          已到院登记，不再开放线上退号或改约。
+        </p>
+        <p>
           退号截止 {{ fmt(detail.cancelCutoff) }} / 改约截止
           {{ fmt(detail.rescheduleCutoff) }}
         </p>
         <button
-          v-if="detail.status === 'ACTIVE' && !confirmCancel"
+          v-if="
+            detail.status === 'ACTIVE' && !detail.checkedIn && !confirmCancel
+          "
           class="danger"
           @click="confirmCancel = true"
         >
@@ -551,7 +638,7 @@ onMounted(() => run(init));
           <button class="ghost" @click="confirmCancel = false">保留预约</button>
         </div>
         <HoldPanel
-          v-if="detail.status === 'ACTIVE'"
+          v-if="detail.status === 'ACTIVE' && !detail.checkedIn"
           :key="detail.appointmentId"
           :detail="detail"
           :deps="deps"
@@ -567,11 +654,20 @@ onMounted(() => run(init));
       </div>
     </section>
     <AccountCenter
-      v-if="tab() === 'account'"
+      v-if="!clinical && tab() === 'account'"
       @favorites="run(favorites)"
       @record="(id) => run(() => recordFromMessage(id))"
       @slot="(id) => run(() => slotFromMessage(id))"
-    /><AdminView v-if="tab() === 'admin'" :campuses="campuses" />
-    <footer>单院多院区 · 实训模拟系统 · 费用仅展示</footer>
+    /><AdminView
+      v-if="auth.user?.role === 'STAFF' && tab() === 'admin'"
+      :campuses="campuses"
+    />
+    <footer>单院多院区 · 实训模拟系统 · 不发生真实交易</footer>
   </main>
 </template>
+
+<style scoped>
+.op-code {
+  overflow-wrap: anywhere;
+}
+</style>

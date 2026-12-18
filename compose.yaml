@@ -1,4 +1,4 @@
-name: cloud-clinic-semantic
+name: cloud-clinic-complete
 services:
   mysql:
     image: mysql:8.4
@@ -13,7 +13,7 @@ services:
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysql --protocol=TCP -h127.0.0.1 -u\"$${MYSQL_USER}\" -Dcloud_clinic -Nse 'SELECT COUNT(*) FROM slot' >/dev/null"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysql --protocol=TCP -h127.0.0.1 -u\"$${MYSQL_USER}\" -Dcloud_clinic -Nse 'SELECT COUNT(*) FROM admission' >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -48,7 +48,14 @@ services:
   web:
     build: ./frontend
     depends_on: [backend]
-    ports: ["127.0.0.1:${CLINIC_WEB_PORT:-8090}:80"]
+    # 浏览器经过 nginx 的同一路径：只有服务、数据库和岗位初始化都可用，才显示 healthy。
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1/api/v1/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    ports: ["127.0.0.1:${CLINIC_WEB_PORT:-8092}:80"]
 volumes:
   clinic_db:
   clinic_models:

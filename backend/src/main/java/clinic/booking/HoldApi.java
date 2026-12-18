@@ -8,6 +8,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 安全改约的接口。POST 建锁不等于换号；确认接口才提交换号；DELETE 只是放弃这次暂锁。 */
 @RestController
 @RequestMapping("/api/v1/holds")
 public class HoldApi {
@@ -33,6 +34,7 @@ public class HoldApi {
     return ok(h.view(i.actor(r), id));
   }
 
+  /** 确认使用与原请求对应的幂等键。明确失败才回收尚存暂锁，连接中断不能被当成业务失败。 */
   @PostMapping("/{id}/confirm")
   ResponseEntity<?> confirm(
       HttpServletRequest r,

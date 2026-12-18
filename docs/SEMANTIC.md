@@ -24,7 +24,7 @@ docker compose exec -T backend java -Dloader.main=clinic.triage.Prewarm -cp /app
 ```
 裸机：在 backend 目录执行 `mvn package` 后，运行 `java -Dloader.main=clinic.triage.Prewarm -cp target/cloud-clinic-1.0.0.jar org.springframework.boot.loader.launch.PropertiesLauncher`。模型长时间闲置（10 分钟）或更新已发布标签后，可再次运行。仅给模型随意发一句话不一定能在慢 CPU 上预热应用的完整提示。
 
-页面默认 http://localhost:8090。初次启动必须能获取依赖，离线验收前预备并验证好镜像、构建与模型卷。不把模型文件提交进 Git；同一台机器正常 stop/start 可复用。
+页面默认 http://localhost:8092。初次启动必须能获取依赖，离线验收前预备并验证好镜像、构建与模型卷。不把模型文件提交进 Git；同一台机器正常 stop/start 可复用。
 
 - `CLINIC_AI_TIMEOUT_MS=3000`（默认）：本地模型身份检查及完整推理共用超时预算；不是原 NF01 排班查询的 2 秒目标。冷启动/不同 CPU/并发可能导致回退。模型忙时不排队拖慢人工流程。
 - `CLINIC_AI_THRESHOLD=0.90`（已锁定的课程演示配置）：0.80 是原试跑值，调参实测后改为 0.90；理由见验收记录。非医疗评价阈值，不对外承诺准确率。阈值 0 与延长超时仅在专用评估进程采集分数，不能当默认验收结果。

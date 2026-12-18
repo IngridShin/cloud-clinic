@@ -1,0 +1,92 @@
+云脑诊疗平台：冻结源码技术验证 2026-12-18（UTC+8）
+本地真实 Java17 / Spring Boot、Vue3 生产构建、MySQL 8.4.13、Chromium 158.0.8127.0（390×844），虚构数据。每个套件单独重建数据库，不相加样本数。
+核验用目录 Git tree（独立于远端提交父历史；仅证据与文档变化不改变这些树）：
+backend 14f2dd36959463694766591729d86771df40029b
+frontend 29c37f89987701c9382b05853c784ed1918da7b6
+database 69618ff9598be2b09c4dfd3c9e7c119caae4e6c1
+tests 8e57418aec6242c6aa183a249339e0c9d44aac69
+
+[新克隆构建]
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+✓ 41 modules transformed.
+✓ built in 1.57s
+
+[院内 HTTP 与 MySQL（含并发与拒绝）]
+Using MySQL 8.4.13 on dedicated random-password test DB.
+PASS login → query → book → check-in card → cancel → capacity restored; same-key recovery/replay and restricted ownership
+PASS last slot: 20 independent accounts, 1 success, 19 SLOT_FULL, 0 remaining
+PASS SQL: exactly one active booking for the contended slot; one release event for ten cancellation retries.
+PASS A19: online booking -> verify actual person -> concurrent register and charge: one visit, one simulated receipt; unpaid visit not visible to doctor.
+PASS A26: missing/inconsistent/duplicate referrals, original visit recovery and doctor/campus scopes; only one pending request.
+PASS A20 + legacy independent exam/lab persisted, signed cross-role results and doctor review; wrong-role execution excluded, repeated returns do not alter original.
+PASS A27-A28: pending application survives outpatient close, incorrect identity rejected, concurrent register returns one admission ID, both actors recover without modifying original visit.
+PASS A21–A25: structured lab result values and units, rejects mismatch or cross-visit; physician review; procedure replay and audit; RX identity/item/spec/qty checked against signed RX; two independent booking-to-visit traces, two receipts, 25.00 yuan, four completed orders; zero-record and denied queries distinguished.
+PASS legacy integration: signed treatment/prescription only, traced execution and dispensing, completed chart survives requery; zero-order branch can also close.
+PASS additional boundaries: cancelled/rescheduled old bookings and cross-role requests rejected; no online cancel/hold after arrival; live hold excludes arrival, register/cancel race has one legal winner.
+Local validation complete. Test database is disposable.
+
+[新克隆：真实两例 A25 与跨岗操作]
+PASS UI patient booked through existing entry; report card contains appointment and patient IDs.
+SQL-EVIDENCE ordered receipt rows (appointment,visit,receipt,cents,executed): a-008d38f9-6bec-4106-a041-5795fc3ec74d	v-ecf9fc83-b681-412a-967f-3dd0c8510b72	c-ef7674ef-df40-4546-bb25-9fbe62f9a0e1	1500	4 | a-58a36237-b03d-4241-b0a8-5362b12b7778	v-609f3c8b-ae53-4e1d-8820-e82dac4c2e52	c-b121e517-8711-41cf-854d-a00137b85276	1000	0
+PASS UI A19–A28 main flow: eight role logins, fee preview/receipt, result return and review, optional execution/dispensing, trace after reload; no patient retreat controls, no 390px overflow, no uncaught JS.
+Local validation complete. Test database is disposable.
+
+[新克隆：A01–16、A18受控回退、N01–05、NF01负载与旧UI]
+PASS login → query → book → check-in card → cancel → capacity restored; same-key recovery/replay and restricted ownership
+PASS last slot: 20 independent accounts, 1 success, 19 SLOT_FULL, 0 remaining
+PASS SQL: exactly one active booking for the contended slot; one release event for ten cancellation retries.
+PASS A18 CONTROLLED TIMEOUT manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED UNAVAILABLE manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED LOW_SCORE manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED NO_MATCH manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED INVALID_TAG manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED RETIRED_DURING_CALL manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED MODEL_CHANGED manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED DIGEST_MISSING manual lookup, unchanged capacity/appointments/holds
+PASS A18 CONTROLLED MODEL_MISSING manual lookup, unchanged capacity/appointments/holds
+PASS N01: 23 baseline + 5 outpatient + 8 completion tables + resolved_grant view; legacy collection/derived inbox columns absent, key uniqueness and referential integrity enforced.
+PASS N02: requested scopes remain independent from approved subset; retry cannot expand/revive approval, read-only grant cannot book.
+PASS N03: direct and request-backed grants resolve identical subjects, while exclusive origin is also enforced by MySQL.
+PASS N04: published tags isolated by rule/version, duplicate input collapsed, reasons/versions not repeated, legacy admin tag display preserved.
+PASS N05: invalid member rolls back its parent and prior detail row in one MySQL transaction.
+PASS A01 rule version, fallback, same-department comparison; staff-only publish
+PASS A02 alternatives identify changed dates and keep other filters
+PASS A03/A12 non-reserving subscription, single notification, patient-specific fulfillment
+PASS A14 pending list isolated, no preapproval access, duplicate approval reuses grant
+PASS A04/A07 proxy booking and lost-response recovery, two distinct recipients
+PASS A16/A06 refresh, owner-only abandonment of proxy hold, repeated release safe
+PASS A11 revoked proxy cannot view/confirm; failed hold restored exactly once
+PASS A05/A09 atomic swap; lost confirm response and ten replays return original new ID
+PASS A11 record creator changes on a patient-confirmed reschedule
+PASS A08/A13 capacity floor, latest campus/department default, override and null clear
+PASS A15 all incoming occupation blocked, original survives and may reschedule out
+PASS A06/A10 cutoff expiry preserves original; racing confirm/abandon produces one terminal outcome
+All functional acceptance groups passed. Actual server and MySQL, not an in-memory mock.
+PASS A10: overlapping repeated confirmations + scheduled cleanup, both orderings around actual server cutoff; original/target occupancy checked.
+PASS NF05 outbox retry: simulated inbox write failed, booking remained active, same event subsequently delivered once.
+PASS A06 database write rollback: both halves rolled back, operation marked definite failure, original survives, target released exactly once.
+PASS 20 distinct MySQL connection IDs simultaneously waiting for the same slot row; 1 success, 19 full, SQL count 1.
+PASS NF04: unique mock free-text marker absent from backend application log.
+NF01 200 queries, 20 workers, 100 doctors / 10000 slots: correct=200, correct within 2s=200, p50=0.329s, p95=0.619s, max=0.791s
+PASS UI A01/A07: guided triage, doctor comparison, drop committed HTTP response, reload and recover same booking via original key
+PASS UI A05/A08/A09/A16: open original appointment, lock, find hold after reload, confirm swap, cancel verified new booking
+PASS UI A03/A14/NF04: standby, proxy application → owner consent, logout clears session, switching patient discards old draft
+PASS UI busy/logout: patient-switch read in flight disables logout; after refresh one click clears session.
+PASS UI F13: staff preview and confirm write; 390px viewport, no horizontal overflow or uncaught JS errors.
+Local validation complete. Test database is disposable.
+
+[新克隆：真实本地 Qwen，阈值0.90，3秒请求预算]
+REAL cold default-budget response: FALLBACK TIMEOUT 3017 ms
+Read-only neutral application-prompt warm-up, ms: 9635
+PASS A17 REAL Qwen -> 全科门诊 ['复诊'] rule-g:1 score 0.95 observed UI response ms 2192
+Local validation complete. Test database is disposable.
+
+[启动脚本/Compose：实际配置解析及受控命令流程；不等于实机 Docker Desktop]
+PASS Bash launcher: actual script, simulated Docker/HTTP; --no-ai versus AI, non-destructive .env, correct /ready gate.
+PASS PowerShell 7.4.13 parser and simulated bootstrap calls: AI, -NoAI, preserve .env, restore environment (not Windows runtime)
+PASS Docker Compose: AI profile parsed with actual Compose CLI; complete-only database volume, 8092 loopback port, web-to-backend readiness. No Docker Engine integration asserted.
+
+真实模型的波动：在此冻结克隆中，暖机后的 A17 实测 1 轮成功、1 轮超过同样的 3 秒预算后明确回退。冷态探测与受控回退不计入这组暖态次数。没有放宽时限或调整标签。慢机器或机器繁忙时仍可能需要手动选科。
+
+本次补齐时曾观察到公共目录先可读、账号初始化尚未完成；已改为应用和岗位均就绪后才返回 /api/v1/ready 成功。早期在工作目录一边构建一边发起的额外 AI 检查曾超时，不计通过；上列真实 AI 数值来自独立的冻结源码构建，并非控制返回或加载指定答案。

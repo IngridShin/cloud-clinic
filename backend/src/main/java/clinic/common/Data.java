@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** 小型公共数据访问组件：封装参数校验、时间转换、单行查询及事务模板。具体业务规则保留在各服务中。 */
 @Component
 public class Data {
   public final JdbcTemplate db;
@@ -104,10 +105,12 @@ public class Data {
     return OffsetDateTime.parse(ts).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
   }
 
+  /** 以数据库的 UTC 时钟判定截止与过期，避免浏览器时钟偏差改变业务结论。 */
   public LocalDateTime now() {
     return db.queryForObject("select utc_timestamp(6)", LocalDateTime.class);
   }
 
+  /** 取查询结果第一行，未找到统一上报 404；调用方应通过唯一键或排序确定希望读取的记录。 */
   public Map<String, Object> one(String q, Object... a) {
     var l = db.queryForList(q, a);
     if (l.isEmpty()) throw Problem.missing();

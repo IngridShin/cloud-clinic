@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 
+/** 不依赖数据库的边界测试：输入中指定“操作者”无效、时区必须明确、请求字段的排列不改变操作指纹。 */
 class CommandTest {
   @Test
   void externalActorFieldCannotReplaceTheAuthenticatedUser() {

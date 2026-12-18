@@ -27,7 +27,7 @@ assert (
     sql(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'"
     )
-    == "23"
+    == "36"
 )
 assert (
     sql(
@@ -55,7 +55,7 @@ assert (
     == "VIRTUAL GENERATED"
 )
 check(
-    "N01: 23 base tables + resolved_grant view; legacy collection/derived inbox columns absent, key uniqueness and referential integrity enforced."
+    "N01: 23 baseline + 5 outpatient + 8 completion tables + resolved_grant view; legacy collection/derived inbox columns absent, key uniqueness and referential integrity enforced."
 )
 
 proxy, owner, staff = login("demo17"), login("demo18"), login("staff")

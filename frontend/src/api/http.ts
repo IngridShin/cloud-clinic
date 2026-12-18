@@ -1,4 +1,5 @@
 import { reactive } from "vue";
+// 本项目给 sessionStorage 的键统一加前缀，退出时只清理本 Demo 的数据，不动同站点的其他应用。
 const ns = "cloud-clinic-v1:";
 export function read(k: string) {
   try {
@@ -29,6 +30,15 @@ export class ApiError extends Error {
     super(message);
   }
 }
+/**
+ * 统一请求 /api/v1，解开服务端的 data 回执。收到业务拒绝与没收到响应是两件事：后者不能断言操作未生效。
+ *
+ * @param path 以 / 开头的业务路径，不含 /api/v1 前缀
+ * @param method HTTP 方法；未指定时为 GET
+ * @param body 可选 JSON 请求体；读取目录等操作无需传入
+ * @param key 可选操作标识；同一笔预约写入发生网络重试时复用
+ * @returns 服务端成功回执中的 data；网络中断或服务端拒绝时抛出 ApiError
+ */
 export async function api(
   path: string,
   method = "GET",
@@ -42,6 +52,7 @@ export async function api(
       headers: {
         Accept: "application/json",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        // 语义辅助只接收虚构描述，不发送当前账号的登录令牌。其余受保护接口从会话令牌识别操作者。
         ...(auth.user?.token && path !== "/triage/semantic"
           ? { Authorization: "Bearer " + auth.user.token }
           : {}),
@@ -76,6 +87,7 @@ export function query(p: Record<string, any>) {
   }
   return "?" + q;
 }
+/** 先保存本次意图，再发请求。即使页面中途刷新，仍能凭原账号、请求内容和操作键查询，而不是重新挂号。 */
 export async function operation(path: string, body: any) {
   if (auth.pending) throw new Error("上一笔操作尚未核实，请先查询原键。");
   const p = {
@@ -88,6 +100,7 @@ export async function operation(path: string, body: any) {
   save("pending", p);
   return replay();
 }
+/** 重试同一意图，不产生新键。明确的业务拒绝可以结束；网络结果未知时保留待核实状态。 */
 export async function replay() {
   const p = auth.pending;
   if (!p || p.accountId !== auth.user?.accountId)
@@ -112,6 +125,14 @@ export function finish() {
   auth.pending = null;
   save("pending", null);
 }
+// MySQL DATETIME 的原始 UTC 时间可能不带 Z；不要让浏览器把它误读为本机时区。
+const utcDate = (t: any) =>
+  new Date(
+    typeof t === "string" &&
+    /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(t)
+      ? t.replace(" ", "T") + "Z"
+      : t,
+  );
 export const fmt = (t: any) =>
   t
     ? new Intl.DateTimeFormat("zh-CN", {
@@ -121,8 +142,9 @@ export const fmt = (t: any) =>
         hour: "2-digit",
         minute: "2-digit",
         hour12: false,
-      }).format(new Date(t))
+      }).format(utcDate(t))
     : "待咨询";
+// 后端以整数“分”传金额，避免小数累计误差；这里才除以 100，作为“元”展示。
 export const money = (n: any) =>
   n == null ? "待咨询" : "¥" + (Number(n) / 100).toFixed(2);
 export function day(n: number) {

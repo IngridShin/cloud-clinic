@@ -46,6 +46,7 @@ watch(
     note.value = "";
   },
 );
+// 这里是按原词/标签的规则入口；自然语言辅助由 SemanticPanel 调用另一个只读接口。
 async function triage() {
   matches.value = await api("/triage", "POST", { text: text.value });
 }
@@ -65,6 +66,7 @@ async function alternatives() {
       query({ ...p.filters, slotId: p.full.slotId, relax: changes.value }),
   );
 }
+// 订阅只是登记提醒条件，没有抢到号，也不产生预约；收到通知时仍需实时查号。
 async function reserveNotice() {
   if (!auth.patient) {
     emit("login");

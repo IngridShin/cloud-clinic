@@ -44,6 +44,7 @@ async function run(fn) {
     busy.value = false;
   }
 }
+// 常用就诊人、待审批项、已授权项和站内消息是四组数据，不能用“已经加为常用”推断拥有某个权限。
 async function reload() {
   if (auth.user?.role !== "PATIENT") return;
   const [a, b, c, n] = await Promise.all([
@@ -67,6 +68,7 @@ async function reload() {
       await api("/subscriptions" + query({ patientId: auth.patient }))
     ).items;
 }
+// 申请成功只代表对方可以审批；只有本人确认了范围与期限，代办权限才可能生效。
 async function apply() {
   await api("/grant-requests", "POST", {
     patientId: request.patientId,
@@ -103,6 +105,7 @@ async function save(id) {
   emit("favorites");
   note.value = "已加入常用就诊人，请在页顶切换。";
 }
+// 把消息标成已读不等于能够看预约，打开时还会请求受权限保护的记录。
 async function textMsg(m) {
   await api("/messages/" + m.messageId, "PATCH", { read: true });
   if (m.kind === "SLOT_AVAILABLE") emit("slot", m.refId);

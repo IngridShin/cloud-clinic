@@ -11,6 +11,7 @@ import java.util.*;
 public final class Prewarm {
   private Prewarm() {}
 
+  /** 单独的部署准备步骤：用中性虚构内容预热模型，降低首次冷启动的等待；不放宽患者请求的时间限制。 */
   public static void main(String[] ignored) {
     try {
       var env = System.getenv();

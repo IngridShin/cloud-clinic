@@ -10,6 +10,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 确定性标签匹配和规则版本管理。原词匹配与语义导诊共用已发布目录，但原词匹配不调用模型。 */
 @RestController
 @RequestMapping("/api/v1")
 public class TriageApi {
@@ -67,6 +68,7 @@ public class TriageApi {
 
   record RuleVersion(String id, int version) {}
 
+  /** 先保存规则草稿和它的标签，不因编辑草稿就改变患者可见的推荐。 */
   @PostMapping("/admin/rules")
   ResponseEntity<?> draft(HttpServletRequest r, @RequestBody Map<String, Object> b) {
     var a = i.actor(r);
@@ -111,6 +113,7 @@ public class TriageApi {
             }));
   }
 
+  /** 显式发布版本后才参与公开匹配；同一规则的草稿、旧版本与当前发布版本不能混用。 */
   @PostMapping("/admin/rules/{id}/publish")
   ResponseEntity<?> publish(
       HttpServletRequest r, @PathVariable String id, @RequestBody Map<String, Object> b) {

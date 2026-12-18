@@ -37,7 +37,9 @@ sql(){ MYSQL_PWD="$CLINIC_DB_PASSWORD" "$MYSQL" "${opts[@]}" -uclinic cloud_clin
 sql < "$ROOT/database/schema.sql"; sql < "$ROOT/database/seed.sql"
 echo "Using MySQL $(sql -Nse 'SELECT VERSION()') on dedicated random-password test DB."
 "$JAVA" -jar "$ROOT/backend/target/cloud-clinic-1.0.0.jar" > "$WORK/app.log" 2>&1 & apppid=$!
-for _ in {1..100}; do kill -0 "$apppid" || { tail -30 "$WORK/app.log";exit 1; }; curl --noproxy '*' -sf "$CLINIC_BASE/api/v1/departments" >/dev/null && break;sleep .25;done
+ready=0
+for _ in {1..160}; do kill -0 "$apppid" || { tail -30 "$WORK/app.log";exit 1; }; if curl --noproxy '*' -sf "$CLINIC_BASE/api/v1/ready" >/dev/null; then ready=1;break;fi;sleep .25;done
+[[ "$ready" = 1 ]] || { echo "Application or seeded clinical roles are not ready";tail -30 "$WORK/app.log";exit 1; }
 python3 "$ROOT/tests/smoke.py" || { tail -45 "$WORK/app.log";exit 1; }
 test "$(sql -Nse "SELECT COUNT(*) FROM appointment WHERE slot_id='s3' AND status='ACTIVE'")" = 1
 test "$(sql -Nse "SELECT COUNT(*) FROM outbox_event WHERE event_type='CANCEL_RELEASE' AND slot_id='s1'")" = 1

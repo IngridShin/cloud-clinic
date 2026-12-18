@@ -7,7 +7,7 @@ docker compose version
 if ($LASTEXITCODE -ne 0) { throw 'Docker Compose is unavailable.' }
 if (-not (Test-Path -LiteralPath '.env')) {
     $demo = [Guid]::NewGuid().ToString('N')
-    @("CLINIC_DB_PASSWORD=$([Guid]::NewGuid().ToString('N'))", "CLINIC_ROOT_PASSWORD=$([Guid]::NewGuid().ToString('N'))", "CLINIC_DEMO_PASSWORD=$demo", "CLINIC_WEB_PORT=8090", "CLINIC_AI_THRESHOLD=0.90", "CLINIC_AI_TIMEOUT_MS=3000") | Set-Content -Encoding ascii .env
+    @("CLINIC_DB_PASSWORD=$([Guid]::NewGuid().ToString('N'))", "CLINIC_ROOT_PASSWORD=$([Guid]::NewGuid().ToString('N'))", "CLINIC_DEMO_PASSWORD=$demo", "CLINIC_WEB_PORT=8092", "CLINIC_AI_THRESHOLD=0.90", "CLINIC_AI_TIMEOUT_MS=3000") | Set-Content -Encoding ascii .env
     Write-Host "Local demo login password: $demo"
 } else { Write-Host 'Keeping your existing .env; the local demo login password is CLINIC_DEMO_PASSWORD in that file.' }
 $priorAiEnabled = [Environment]::GetEnvironmentVariable('CLINIC_AI_ENABLED','Process')
@@ -41,14 +41,14 @@ if (-not $NoAI) {
     docker compose exec -T backend java '-Dloader.main=clinic.triage.Prewarm' -cp /app/app.jar org.springframework.boot.loader.launch.PropertiesLauncher
     if ($LASTEXITCODE -ne 0) { Write-Warning 'AI warm-up was not confirmed. Re-run the launcher before an AI demo; manual selection is still available.' }
 }
-$port = 8090
+$port = 8092
 $line = (Get-Content .env | Where-Object { $_ -match '^CLINIC_WEB_PORT=\d+$' } | Select-Object -First 1)
 if ($line) { $port = [int]($line -split '=', 2)[1] }
 $base = "http://localhost:$port"
 for ($idx=0; $idx -lt 40; $idx++) {
     try {
-        $r = Invoke-RestMethod -TimeoutSec 3 -Uri "$base/api/v1/departments"
-        if ($r.code -eq 'OK') { Write-Host "Ready: $base  (demo01 / demo02 / staff)"; return }
+        $r = Invoke-RestMethod -TimeoutSec 3 -Uri "$base/api/v1/ready"
+        if ($r.code -eq 'OK') { Write-Host "Ready: $base  (demo01 or outpatient workflow accounts; see docs/COMPLETE.md)"; return }
     } catch { }
     Start-Sleep 2
 }

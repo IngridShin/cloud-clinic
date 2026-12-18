@@ -9,6 +9,7 @@ import java.util.*;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+/** 公开目录和排班查询入口。列表供用户挑选，看到有号并不保留名额，提交预约时必须再校验。 */
 @RestController
 @RequestMapping("/api/v1")
 public class CatalogApi {

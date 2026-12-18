@@ -35,6 +35,7 @@ public final class RuleCatalog {
 
   record Result(List<Map<String, Object>> items, String version) {}
 
+  /** 把命中标签的规则按科室聚合，去重标签，同一规则版本只列一次理由；科室与理由均取自数据库。 */
   static Result select(List<Map<String, Object>> rows, Predicate<String> accepts) {
     var out = new LinkedHashMap<String, Candidate>();
     var versions = new LinkedHashSet<String>();

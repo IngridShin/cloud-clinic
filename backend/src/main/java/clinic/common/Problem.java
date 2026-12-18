@@ -1,5 +1,6 @@
 package clinic.common;
 
+/** 可以返回给客户端的业务错误。HTTP 状态描述错误类别，code 用于程序识别，消息用于向人解释。 */
 public class Problem extends RuntimeException {
   public final int status;
   public final String code;

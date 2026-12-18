@@ -7,6 +7,7 @@ const text = ref(""),
   result = ref(null),
   busy = ref(false),
   error = ref("");
+// 每次改动输入就增加修订号。较早的请求即使后来成功，也不能把旧建议覆盖到新输入上。
 let revision = 0;
 watch(
   text,
@@ -17,6 +18,7 @@ watch(
   },
   { flush: "sync" },
 );
+// 接口可以正常返回“未推荐”。这是允许回退的业务结果，不是自动选择一个兜底科室。
 async function suggest() {
   if (busy.value) return;
   if (!text.value.trim()) {
