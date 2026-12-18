@@ -1,8 +1,16 @@
 <script setup>
 import { ref, watch } from "vue";
+import SemanticPanel from "./SemanticPanel.vue";
 import { api, query, auth, money, fmt } from "../api/http";
-const p = defineProps(["filters", "deps", "docs", "slots", "full"]),
-  emit = defineEmits(["department", "select", "login"]);
+const p = defineProps([
+    "filters",
+    "deps",
+    "docs",
+    "slots",
+    "full",
+    "lookupPending",
+  ]),
+  emit = defineEmits(["department", "select", "login", "aiChoose", "aiManual"]);
 const text = ref(""),
   matches = ref(null),
   compareIds = ref([]),
@@ -83,6 +91,11 @@ async function reserveNotice() {
         <p>也可以跳过辅助选科，直接按已知科室预约。</p>
       </div>
     </div>
+    <SemanticPanel
+      :lookup-pending="lookupPending"
+      @choose="(id) => emit('aiChoose', id)"
+      @manual="emit('aiManual')"
+    />
     <details>
       <summary>用演示标签辅助选科</summary>
       <form class="fields" @submit.prevent="run(triage)">

@@ -1,44 +1,44 @@
-# Windows 11 本机启动
-所有数据都是虚构的。**只有本机演示使用，不能作为真实医院系统上线。** 如果拿到的是 `.bundle`，在放置它的目录运行 `git clone -b feature/normalize-clinic-data .\cloud-clinic-normalized.bundle cloud-clinic`，然后 `cd cloud-clinic`。已经克隆 GitHub 仓库就直接在仓库根目录开始。Git 历史可用 `git log --oneline` 查看。
-本规范化版本默认使用独立的 Compose 项目和卷（cloud-clinic-normalized），端口 8089；未迁移旧卷。不要覆盖旧版 .env、指向旧卷或删除已有数据。手动启动请另建独立空库。
-## 方法一：已有 Docker Desktop 时
-1. 确保 Docker Desktop 已启动并使用 Linux 容器。在 Windows Terminal 的 PowerShell 运行 `docker compose version`。
-2. 在仓库根目录执行以下代码，仅当 **尚不存在** `.env` 才生成配置。它会生成互不相同的本机随机密码，控制台只显示演示用户口令。不要将这些口令发到群里或提交 Git。
+# 云脑诊疗平台 AI 版 · Windows 启动
+
+所有演示资料均虚构。本版使用独立项目 cloud-clinic-semantic 和端口 8090；不要删除旧版 8089 的卷。下载 cloud-clinic-ai.bundle 后在该目录的 PowerShell 运行：
 ```powershell
-if (Test-Path .env) { throw '.env 已存在，请使用或编辑原文件，不要覆盖' }
-function New-LocalSecret { [Guid]::NewGuid().ToString('N') }
-$demo = New-LocalSecret
-@("CLINIC_DB_PASSWORD=$(New-LocalSecret)", "CLINIC_ROOT_PASSWORD=$(New-LocalSecret)", "CLINIC_DEMO_PASSWORD=$demo", "CLINIC_WEB_PORT=8089") | Set-Content -Encoding ascii .env
-Write-Host "本机演示登录口令：$demo"
-docker compose up --build -d
-docker compose ps
+git clone -b feature/ai-semantic-triage .\cloud-clinic-ai.bundle cloud-clinic-ai
+cd cloud-clinic-ai
 ```
-3. 打开 **http://localhost:8089**。第一次需要下载镜像与依赖。出现无号源/连接错误时，先看 `docker compose logs --tail 60 backend mysql`，待后端完成启动后刷新页面。数据库和后端没有映射到宿主机公网端口，网页默认只绑定本机。若 8089 被占用，修改 `.env` 的 `CLINIC_WEB_PORT` 再 `docker compose up -d`。
-4. 退出用 `docker compose stop`，下次 `docker compose start`。**不需要删除 volume**。已有卷保留资料和首次数据库凭据，随意改 DB 密码会让应用无法连接。
+
+## 方法一：Docker Desktop（建议）
+
+打开 Docker Desktop，等待引擎启动；`docker compose version` 应能显示版本。在上面项目目录执行 `.\Start-Clinic.ps1`，等待 Ready 后打开 **http://localhost:8090**。同机只需首次准备镜像、源码构建和 2.5 GB 模型；保留模型卷，复跑无需再次拉取。脚本创建或保留本机 .env；演示登录用 CLINIC_DEMO_PASSWORD，不要公开。脚本会先核对模型再预热，不会修改旧库。不需要再另装一份 Windows Ollama，也不需要购买 API Key。
+
+如果 PowerShell 不允许脚本，在确认该文件来自本项目并检查内容后，从当前目录执行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Clinic.ps1`，只对这次进程有效；不要修改系统策略。如果模型没拉下来，已下载的页面仍可按原规则运行；可重试或运行 `.\Start-Clinic.ps1 -NoAI`。排错：`docker compose --profile ai ps`，`docker compose logs --tail 40 backend ollama mysql`，`docker compose exec -T ollama ollama list`。不要上传真实输入或口令。首次演示前在目标机器实际走一遍 A17 与关闭 AI 的回退路径。
+
 ## 方法二：不用 Docker
-需要 JDK 17、Maven 3.9、Node 22（含 npm）、MySQL 8。先用 `java -version`、`mvn -version`、`node -v`、`mysql --version` 检查。
+需要 JDK 17、Maven 3.9、Node 22（含 npm）、MySQL 8；若要运行 AI，另装本地 Ollama。先用 `java -version`、`mvn -version`、`node -v`、`mysql --version` 检查。
 1. 在 MySQL 客户端，用有权限的管理员账号创建**空的**本机库及演示应用账号。将示例中的中文占位替换为自己生成的长随机口令：
 ```sql
-CREATE DATABASE cloud_clinic_norm CHARACTER SET utf8mb4;
-CREATE USER 'clinic_norm'@'localhost' IDENTIFIED BY '替换为本机数据库演示口令';
-GRANT SELECT, INSERT, UPDATE, DELETE ON cloud_clinic_norm.* TO 'clinic_norm'@'localhost';
+CREATE DATABASE cloud_clinic_ai CHARACTER SET utf8mb4;
+CREATE USER 'clinic_ai'@'localhost' IDENTIFIED BY '替换为本机数据库演示口令';
+GRANT SELECT, INSERT, UPDATE, DELETE ON cloud_clinic_ai.* TO 'clinic_ai'@'localhost';
 ```
 2. 在**项目根目录**的新 PowerShell（不是 MySQL 提示符）初始化结构与相对日期模拟数据：
 ```powershell
-mysql --default-character-set=utf8mb4 -u root -p cloud_clinic_norm -e "source database/schema.sql"
-mysql --default-character-set=utf8mb4 -u root -p cloud_clinic_norm -e "source database/seed.sql"
+mysql --default-character-set=utf8mb4 -u root -p cloud_clinic_ai -e "source database/schema.sql"
+mysql --default-character-set=utf8mb4 -u root -p cloud_clinic_ai -e "source database/seed.sql"
 ```
 只对新库执行一次；不要重复导入。若 MySQL 管理员账号不叫 root，替换该用户名。
-3. 后端窗口：
+3. 安装本机 Ollama 后，在单独窗口执行 `ollama pull qwen3:4b-instruct` 。维持本地服务；Java 会默认连 http://127.0.0.1:11434，核对与受测模型一致的摘要。查号目标和后端独立于模型；不启用时仍可手动选科。
+4. 后端窗口：
 ```powershell
-$env:CLINIC_DB_URL='jdbc:mysql://localhost:3306/cloud_clinic_norm?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true'
-$env:CLINIC_DB_USER='clinic_norm'
+$env:CLINIC_DB_URL='jdbc:mysql://localhost:3306/cloud_clinic_ai?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true'
+$env:CLINIC_DB_USER='clinic_ai'
 $env:CLINIC_DB_PASSWORD=Read-Host '输入刚设置的本机数据库演示口令'
 $env:CLINIC_DEMO_PASSWORD=Read-Host '输入不少于10位的虚构账号演示口令'
 cd backend
+mvn package
+java "-Dloader.main=clinic.triage.Prewarm" -cp target/cloud-clinic-1.0.0.jar org.springframework.boot.loader.launch.PropertiesLauncher
 mvn spring-boot:run
 ```
-4. 前端窗口，从项目根目录运行：
+5. 前端窗口，从项目根目录运行：
 ```powershell
 cd frontend
 npm ci

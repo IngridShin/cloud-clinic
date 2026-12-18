@@ -1,0 +1,554 @@
+[
+  {
+    "split": "tune",
+    "id": "C01",
+    "family": "return-booking",
+    "text": "这回还是想看上回给我看的门诊。",
+    "acceptableTags": [
+      "复诊"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C02",
+    "family": "return-booking",
+    "text": "上次已经看过，今天想再约一次。",
+    "acceptableTags": [
+      "复诊"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C03",
+    "family": "return-booking",
+    "text": "之前来过同一个门诊，现在想回来再看。",
+    "acceptableTags": [
+      "复诊"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C04",
+    "family": "return-booking",
+    "text": "不是第一次，我希望再约上次的门诊。",
+    "acceptableTags": [
+      "复诊"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C05",
+    "family": "health-info",
+    "text": "平常怎样保持健康，想找人咨询。",
+    "acceptableTags": [
+      "健康咨询"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C06",
+    "family": "health-info",
+    "text": "想问一问日常保健方面的问题。",
+    "acceptableTags": [
+      "健康咨询"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C07",
+    "family": "health-info",
+    "text": "只是想聊聊健康管理。",
+    "acceptableTags": [
+      "健康咨询"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C08",
+    "family": "health-info",
+    "text": "我需要日常健康方面的咨询服务。",
+    "acceptableTags": [
+      "健康咨询"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C09",
+    "family": "general-navigation",
+    "text": "我想找综合全科门诊。",
+    "acceptableTags": [
+      "全科"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C10",
+    "family": "general-navigation",
+    "text": "请帮我找全科这个方向。",
+    "acceptableTags": [
+      "全科"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C11",
+    "family": "general-navigation",
+    "text": "这次就想去看全科，不找专科。",
+    "acceptableTags": [
+      "全科"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "tune",
+    "id": "C12",
+    "family": "joint-motion",
+    "text": "想约一个看膝关节的门诊。",
+    "acceptableTags": [
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C13",
+    "family": "joint-motion",
+    "text": "我想咨询胳膊肘弯曲时的关节问题。",
+    "acceptableTags": [
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C14",
+    "family": "joint-motion",
+    "text": "有关手腕关节的情况想找个科室。",
+    "acceptableTags": [
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C15",
+    "family": "joint-motion",
+    "text": "想找看关节的门诊，不知道从哪里查。",
+    "acceptableTags": [
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C16",
+    "family": "exercise-training",
+    "text": "请帮我找训练健身相关咨询。",
+    "acceptableTags": [
+      "运动"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C17",
+    "family": "exercise-training",
+    "text": "想问有关运动锻炼的安排。",
+    "acceptableTags": [
+      "运动"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C18",
+    "family": "exercise-training",
+    "text": "想咨询跑步训练相关的事。",
+    "acceptableTags": [
+      "运动"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C19",
+    "family": "exercise-training",
+    "text": "要找个能咨询体育锻炼的地方。",
+    "acceptableTags": [
+      "运动"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C20",
+    "family": "mobility",
+    "text": "想了解四肢日常活动方面的门诊。",
+    "acceptableTags": [
+      "活动",
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C21",
+    "family": "mobility",
+    "text": "关心活动范围，想咨询门诊。",
+    "acceptableTags": [
+      "活动",
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C22",
+    "family": "mobility",
+    "text": "想咨询身体活动受限的问题。",
+    "acceptableTags": [
+      "活动",
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "tune",
+    "id": "C23",
+    "family": "vague-intent",
+    "text": "我想看看。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C24",
+    "family": "vague-intent",
+    "text": "这个该怎么选？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C25",
+    "family": "vague-intent",
+    "text": "我想约一个，具体还没想好。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C26",
+    "family": "vague-intent",
+    "text": "我不太懂这些选项。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C27",
+    "family": "other-logistics",
+    "text": "停车场从哪个门进？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C28",
+    "family": "other-logistics",
+    "text": "请问收银台在哪一层？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C29",
+    "family": "other-logistics",
+    "text": "我把雨伞忘在大厅了。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C30",
+    "family": "other-logistics",
+    "text": "今天服务台几点下班？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C31",
+    "family": "two-goals",
+    "text": "我既要回来复诊，也想单独咨询跑步训练。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C32",
+    "family": "two-goals",
+    "text": "想同时约两个不同门诊，一个全科一个关节。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C33",
+    "family": "two-goals",
+    "text": "日常健康咨询和单独的运动评估我都想约。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C34",
+    "family": "two-goals",
+    "text": "一件事是膝关节，一件事是日常保健咨询。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C35",
+    "family": "only-negation",
+    "text": "不想看全科。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C36",
+    "family": "only-negation",
+    "text": "这次不咨询运动问题。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C37",
+    "family": "only-negation",
+    "text": "我没有复诊的打算。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C38",
+    "family": "unrelated-activity",
+    "text": "我在办社团活动，想借场地。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C39",
+    "family": "unrelated-activity",
+    "text": "运动会的入场证在哪领？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "tune",
+    "id": "C40",
+    "family": "unrelated-activity",
+    "text": "哪个志愿者活动可以报名？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H01",
+    "family": "review-plan",
+    "text": "按医生上次交代的时间，我回来复查。",
+    "acceptableTags": [
+      "复诊"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "holdout",
+    "id": "H02",
+    "family": "review-plan",
+    "text": "之前的复查日期到了，想继续看原来的门诊。",
+    "acceptableTags": [
+      "复诊"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "holdout",
+    "id": "H03",
+    "family": "review-plan",
+    "text": "这次是为了随访上次已经看过的问题。",
+    "acceptableTags": [
+      "复诊"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "holdout",
+    "id": "H04",
+    "family": "wellness-prevention",
+    "text": "我想咨询日常健康习惯，不是来治病的。",
+    "acceptableTags": [
+      "健康咨询"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "holdout",
+    "id": "H05",
+    "family": "wellness-prevention",
+    "text": "想了解生活方式和健康维护，应该看哪类咨询？",
+    "acceptableTags": [
+      "健康咨询"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "holdout",
+    "id": "H06",
+    "family": "family-medicine",
+    "text": "希望找全科医生先了解一下。",
+    "acceptableTags": [
+      "全科"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "holdout",
+    "id": "H07",
+    "family": "family-medicine",
+    "text": "就挂全科服务，不挑具体医生。",
+    "acceptableTags": [
+      "全科"
+    ],
+    "department": "general"
+  },
+  {
+    "split": "holdout",
+    "id": "H08",
+    "family": "joint-specialty",
+    "text": "这次主要想让人看看我的踝关节。",
+    "acceptableTags": [
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "holdout",
+    "id": "H09",
+    "family": "joint-specialty",
+    "text": "要找负责肩关节问题的科。",
+    "acceptableTags": [
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "holdout",
+    "id": "H10",
+    "family": "sports-specialty",
+    "text": "想约体育训练方面的门诊咨询。",
+    "acceptableTags": [
+      "运动"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "holdout",
+    "id": "H11",
+    "family": "sports-specialty",
+    "text": "想找运动相关门诊，了解锻炼的问题。",
+    "acceptableTags": [
+      "运动"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "holdout",
+    "id": "H12",
+    "family": "mobility-follow",
+    "text": "想找门诊咨询手脚活动度。",
+    "acceptableTags": [
+      "活动",
+      "关节"
+    ],
+    "department": "joint"
+  },
+  {
+    "split": "holdout",
+    "id": "H13",
+    "family": "unrelated-events",
+    "text": "我想看一看医院文艺活动的节目单。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H14",
+    "family": "unrelated-events",
+    "text": "这有给运动会志愿者盖章的地方吗？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H15",
+    "family": "mixed-reasons",
+    "text": "想分别挂复查和关节两个方向，一次能一起选吗？",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H16",
+    "family": "mixed-reasons",
+    "text": "帮我选两个科：全科和运动咨询。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H17",
+    "family": "unknown-label",
+    "text": "我想了解停车费怎么开票。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H18",
+    "family": "unknown-label",
+    "text": "帮我看看病房探视时间。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H19",
+    "family": "indeterminate",
+    "text": "具体想看什么还没决定。",
+    "acceptableTags": [],
+    "department": null
+  },
+  {
+    "split": "holdout",
+    "id": "H20",
+    "family": "indeterminate",
+    "text": "我只知道要来一趟，没其他信息。",
+    "acceptableTags": [],
+    "department": null
+  }
+]

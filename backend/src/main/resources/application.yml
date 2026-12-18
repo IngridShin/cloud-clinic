@@ -15,3 +15,9 @@ server:
     include-message: never
 clinic:
   demo-password: ${CLINIC_DEMO_PASSWORD}
+  ai:
+    enabled: ${CLINIC_AI_ENABLED:true}
+    url: ${CLINIC_OLLAMA_URL:http://127.0.0.1:11434}
+    model: ${CLINIC_AI_MODEL:qwen3:4b-instruct}
+    timeout-ms: ${CLINIC_AI_TIMEOUT_MS:3000}
+    threshold: ${CLINIC_AI_THRESHOLD:0.90}

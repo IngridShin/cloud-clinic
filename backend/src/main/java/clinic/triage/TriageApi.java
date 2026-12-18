@@ -15,10 +15,12 @@ import org.springframework.web.bind.annotation.*;
 public class TriageApi {
   final Data d;
   final Identity i;
+  final RuleCatalog rules;
 
-  public TriageApi(Data d, Identity i) {
+  public TriageApi(Data d, Identity i, RuleCatalog rules) {
     this.d = d;
     this.i = i;
+    this.rules = rules;
   }
 
   @PostMapping("/triage")
@@ -30,50 +32,16 @@ public class TriageApi {
             : List.<String>of();
     if (text.length() > 500 || (tags.isEmpty() && text.isBlank())) throw Problem.bad("text / tags");
     String input = (text + " " + String.join(" ", tags)).toLowerCase(Locale.ROOT);
-    var out = new LinkedHashMap<String, Map<String, Object>>();
-    var versions = new ArrayList<String>();
-    // One result set fixes the rule-version/tag snapshot for an entire match.
-    String lastVersion = null;
-    for (var r :
-        d.db.queryForList(
-            "select r.id,r.version,t.tag,r.reason,dp.id as"
-                + " did,dp.name,coalesce(nullif(dp.scope,''),'待咨询') as scope from triage_rule r"
-                + " join triage_rule_tag t on t.rule_id=r.id and t.version=r.version join"
-                + " department dp on dp.id=r.department_id where r.status='PUBLISHED' and"
-                + " dp.status='ACTIVE' order by dp.id,r.id,r.version,t.display_order")) {
-      String tag = st(r, "tag");
-      if (!input.contains(tag.toLowerCase(Locale.ROOT))) continue;
-      var item =
-          out.computeIfAbsent(
-              st(r, "did"),
-              k ->
-                  m(
-                      "departmentId",
-                      k,
-                      "name",
-                      r.get("name"),
-                      "scope",
-                      r.get("scope"),
-                      "matched",
-                      new TreeSet<String>(),
-                      "reasons",
-                      new ArrayList<String>()));
-      ((Set<String>) item.get("matched")).add(tag);
-      String version = st(r, "id") + ":" + r.get("version");
-      if (!version.equals(lastVersion)) {
-        ((List<String>) item.get("reasons")).add(st(r, "reason"));
-        versions.add(version);
-        lastVersion = version;
-      }
-    }
+    var result =
+        RuleCatalog.select(rules.current(), tag -> input.contains(tag.toLowerCase(Locale.ROOT)));
     return ok(
         m(
             "items",
-            out.values(),
+            result.items(),
             "version",
-            String.join(",", versions),
+            result.version(),
             "fallback",
-            out.isEmpty() ? "未匹配到已发布的演示规则。请查看科室目录，或咨询院区服务台。" : null));
+            result.items().isEmpty() ? "未匹配到已发布的演示规则。请查看科室目录，或咨询院区服务台。" : null));
   }
 
   @GetMapping("/admin/rules")
