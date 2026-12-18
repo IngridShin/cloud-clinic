@@ -1,0 +1,73 @@
+.check {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+}
+.check input {
+  min-height: 0;
+  width: auto !important;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wide {
+  flex: 1 1 280px;
+}
+details {
+  border-top: 1px solid #d5e3d9;
+  padding: 13px 0;
+}
+summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: #214b3c;
+}
+details[open] > summary {
+  margin-bottom: 12px;
+}
+.reschedule {
+  padding: 16px 0 0;
+  border-top: 1px dashed #a9bdac;
+  margin-top: 16px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.sub + .sub {
+  margin-top: 6px;
+}
+.panel .cards {
+  margin-top: 12px;
+}
+.fields select {
+  max-width: min(100%, 430px);
+}
+@media (max-width: 540px) {
+  select {
+    max-width: 100%;
+  }
+  .fields > label,
+  .fields {
+    min-width: 0;
+  }
+  .fields select {
+    max-width: 100%;
+  }
+  .user {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .bar {
+    padding: 6px 0;
+  }
+  .row > * {
+    min-width: 0;
+  }
+  .row small {
+    word-break: break-all;
+  }
+}

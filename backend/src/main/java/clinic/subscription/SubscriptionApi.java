@@ -1,10 +1,134 @@
 package clinic.subscription;
-import java.util.*;import java.time.*;import clinic.common.*;import clinic.identity.*;import static clinic.common.Data.*;import static clinic.common.Web.*;import jakarta.servlet.http.HttpServletRequest;import org.springframework.web.bind.annotation.*;import org.springframework.http.*;
-@RestController @RequestMapping("/api/v1/subscriptions") public class SubscriptionApi {
- final Identity i;final Data d;public SubscriptionApi(Identity i,Data d){this.i=i;this.d=d;}
- @PostMapping ResponseEntity<?> create(HttpServletRequest r,@RequestBody Map<String,Object>b){var a=i.actor(r);return reply(201,"OK",d.tx.execute(t->{String p=req(b,"patientId",48),dep=req(b,"departmentId",48),doc=st(b,"doctorId"),period=req(b,"period",5);i.need(a,p,"SUBSCRIBE",true);if(!Set.of("AM","PM").contains(period))throw Problem.bad("period");var f=LocalDate.parse(req(b,"from",10));var to=LocalDate.parse(req(b,"to",10));var exp=to.plusDays(1).atStartOfDay().minusHours(8);if(f.isAfter(to)||!exp.isAfter(d.now())||to.isAfter(f.plusDays(366)))throw Problem.bad("from / to");if(!d.exists("select id from department where id=? and status='ACTIVE' for share",dep))throw Problem.bad("departmentId");if(!doc.isBlank()&&!d.exists("select id from doctor where id=? and department_id=?",doc,dep))throw Problem.bad("doctorId");
- String id=id("sub");d.db.update("insert into subscription values(?,?,?,?,?,?,?,?,?,'WAITING')",id,a.id(),p,dep,doc.isBlank()?null:doc,f,to,period,exp);if(d.exists("select a.id from appointment a join slot s on s.id=a.slot_id join schedule sc on sc.id=s.schedule_id join doctor dr on dr.id=sc.doctor_id where a.patient_id=? and a.status='ACTIVE' and dr.department_id=? and (?='' or dr.id=?) and sc.local_day between ? and ? and if(time(s.starts_at+interval 8 hour)<'12:00:00','AM','PM')=?",p,dep,doc,doc,f,to,period))d.db.update("update subscription set status='SATISFIED' where id=?",id);
- return m("subscriptionId",id,"expiresAt",iso(exp),"status",d.one("select status from subscription where id=?",id).get("status"));}));}
- @GetMapping ResponseEntity<?> list(HttpServletRequest r,@RequestParam String patientId){var a=i.actor(r);i.need(a,patientId,"SUBSCRIBE",false);var xs=d.db.queryForList("select id as subscriptionId,patient_id as patientId,department_id as departmentId,doctor_id as doctorId,day_from as dayFrom,day_to as dayTo,period,status,expires_at as expiresAt from subscription where patient_id=? and (? or actor_id=?) order by id",patientId,a.self(patientId),a.id());for(var x:xs)x.put("expiresAt",iso(x.get("expiresAt")));return ok(m("items",xs));}
- @DeleteMapping("/{id}") ResponseEntity<?> leave(HttpServletRequest r,@PathVariable String id){var a=i.actor(r);return ok(d.tx.execute(t->{var sub=d.one("select * from subscription where id=?",id);i.record(a,sub,"SUBSCRIBE",true);d.db.update("update subscription set status='WITHDRAWN' where id=? and status='WAITING'",id);return m("subscriptionId",id,"status",d.one("select status from subscription where id=?",id).get("status"));}));}
+
+import static clinic.common.Data.*;
+import static clinic.common.Web.*;
+
+import clinic.common.*;
+import clinic.identity.*;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.*;
+import java.util.*;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/subscriptions")
+public class SubscriptionApi {
+  final Identity i;
+  final Data d;
+
+  public SubscriptionApi(Identity i, Data d) {
+    this.i = i;
+    this.d = d;
+  }
+
+  @PostMapping
+  ResponseEntity<?> create(HttpServletRequest r, @RequestBody Map<String, Object> b) {
+    var a = i.actor(r);
+    return reply(
+        201,
+        "OK",
+        d.tx.execute(
+            t -> {
+              String p = req(b, "patientId", 48),
+                  dep = req(b, "departmentId", 48),
+                  doc = st(b, "doctorId"),
+                  period = req(b, "period", 5);
+              i.need(a, p, "SUBSCRIBE", true);
+              if (!Set.of("AM", "PM").contains(period)) throw Problem.bad("period");
+              var f = LocalDate.parse(req(b, "from", 10));
+              var to = LocalDate.parse(req(b, "to", 10));
+              var exp = to.plusDays(1).atStartOfDay().minusHours(8);
+              if (f.isAfter(to) || !exp.isAfter(d.now()) || to.isAfter(f.plusDays(366)))
+                throw Problem.bad("from / to");
+              if (!d.exists(
+                  "select id from department where id=? and status='ACTIVE' for share", dep))
+                throw Problem.bad("departmentId");
+              if (!doc.isBlank()
+                  && !d.exists("select id from doctor where id=? and department_id=?", doc, dep))
+                throw Problem.bad("doctorId");
+              String grant =
+                  a.self(p)
+                      ? null
+                      : st(
+                          d.one(
+                              "select id from access_grant where patient_id=? and proxy_id=? and"
+                                  + " status='ACTIVE' and expires_at>utc_timestamp(6) and"
+                                  + " find_in_set('SUBSCRIBE',scopes)>0 order by expires_at desc,id"
+                                  + " limit 1 for share",
+                              p,
+                              a.id()),
+                          "id");
+              String id = id("sub");
+              d.db.update(
+                  "insert into"
+                      + " subscription(id,actor_id,patient_id,department_id,doctor_id,day_from,day_to,period,expires_at,status,grant_id)"
+                      + " values(?,?,?,?,?,?,?,?,?,'WAITING',?)",
+                  id,
+                  a.id(),
+                  p,
+                  dep,
+                  doc.isBlank() ? null : doc,
+                  f,
+                  to,
+                  period,
+                  exp,
+                  grant);
+              if (d.exists(
+                  "select a.id from appointment a join slot s on s.id=a.slot_id join schedule sc on"
+                      + " sc.id=s.schedule_id join doctor dr on dr.id=sc.doctor_id where"
+                      + " a.patient_id=? and a.status='ACTIVE' and dr.department_id=? and (?='' or"
+                      + " dr.id=?) and sc.local_day between ? and ? and"
+                      + " if(time(s.starts_at+interval 8 hour)<'12:00:00','AM','PM')=?",
+                  p,
+                  dep,
+                  doc,
+                  doc,
+                  f,
+                  to,
+                  period)) d.db.update("update subscription set status='SATISFIED' where id=?", id);
+              return m(
+                  "subscriptionId",
+                  id,
+                  "expiresAt",
+                  iso(exp),
+                  "status",
+                  d.one("select status from subscription where id=?", id).get("status"));
+            }));
+  }
+
+  @GetMapping
+  ResponseEntity<?> list(HttpServletRequest r, @RequestParam String patientId) {
+    var a = i.actor(r);
+    i.need(a, patientId, "SUBSCRIBE", false);
+    var xs =
+        d.db.queryForList(
+            "select id as subscriptionId,patient_id as patientId,department_id as"
+                + " departmentId,doctor_id as doctorId,day_from as dayFrom,day_to as"
+                + " dayTo,period,status,expires_at as expiresAt from subscription where"
+                + " patient_id=? and (? or actor_id=?) order by id",
+            patientId,
+            a.self(patientId),
+            a.id());
+    for (var x : xs) x.put("expiresAt", iso(x.get("expiresAt")));
+    return ok(m("items", xs));
+  }
+
+  @DeleteMapping("/{id}")
+  ResponseEntity<?> leave(HttpServletRequest r, @PathVariable String id) {
+    var a = i.actor(r);
+    return ok(
+        d.tx.execute(
+            t -> {
+              var sub = d.one("select * from subscription where id=?", id);
+              i.record(a, sub, "SUBSCRIBE", true);
+              d.db.update(
+                  "update subscription set status='WITHDRAWN' where id=? and status='WAITING'", id);
+              return m(
+                  "subscriptionId",
+                  id,
+                  "status",
+                  d.one("select status from subscription where id=?", id).get("status"));
+            }));
+  }
 }
