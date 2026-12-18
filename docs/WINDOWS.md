@@ -1,6 +1,25 @@
 # 云脑诊疗平台 AI 版 · Windows 启动
 
-所有演示资料均虚构。本版使用独立项目 cloud-clinic-semantic 和端口 8090；不要删除旧版 8089 的卷。下载 cloud-clinic-ai.bundle 后在该目录的 PowerShell 运行：
+所有演示资料均虚构。本版使用独立项目 cloud-clinic-semantic 和端口 8090；不要删除旧版 8089 的卷。
+
+## 获取工程
+
+以下三种方式只选一种；执行完留在项目根目录。若目标目录已存在，请换一个新的目录名，不要删除或覆盖原目录。
+
+**首次从 GitHub 获取（推荐）**：使用已获该私有仓库授权的 GitHub 账号，在 PowerShell 运行：
+```powershell
+git clone --branch development --single-branch https://github.com/IngridShin/cloud-clinic.git cloud-clinic-dev
+cd cloud-clinic-dev
+```
+
+**已有 GitHub 工作副本**：在原项目根目录运行 `git remote get-url origin` 和 `git status --short`。仅当 origin 指向 IngridShin/cloud-clinic 的 GitHub 仓库，且工作区干净时执行：
+```powershell
+git switch development
+git pull --ff-only origin development
+```
+如果没有本地 development 分支，先执行 `git fetch origin development`，再用 `git switch -c development FETCH_HEAD`。若有未提交改动、历史已分叉或 origin 指向本地 bundle，保留原目录，按「首次从 GitHub 获取」另开一份。不要强推，也不要运行 hard reset。
+
+**没有 GitHub 访问权限、仅有已交付的离线包**：在下载 cloud-clinic-ai.bundle 的目录运行：
 ```powershell
 git clone -b feature/ai-semantic-triage .\cloud-clinic-ai.bundle cloud-clinic-ai
 cd cloud-clinic-ai

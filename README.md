@@ -1,10 +1,10 @@
 # 云脑诊疗平台 · Cloud Clinic
 
-单院多院区的智能导诊与预约挂号课程 Demo：Vue 3、Spring Boot 3、MySQL 8。只使用虚构资料，不作诊断或治疗，不自动预约。此分支在规范化基线 `f185412` 上只扩展 F03 / UC01 / M3 的 **AI 辅助选科**，未改业务表、预约权限或事务。
+单院多院区的智能导诊与预约挂号课程 Demo：Vue 3、Spring Boot 3、MySQL 8。只使用虚构资料，不作诊断或治疗，不自动预约。本版包含数据库规范化与 **AI 辅助选科**。AI 部分只扩展 F03 / UC01 / M3，不再改动规范化后的业务表、预约权限或事务。工程验收材料中标注的 `f185412`、`dc77b1e`、`fce8e97` 是离线验收包中的提交号；GitHub 保留既有 `development` 提交历史，按相同文件内容同步。
 
 ## 在 Windows 上打开
 
-1. 从下载目录运行 `git clone -b feature/ai-semantic-triage .\cloud-clinic-ai.bundle cloud-clinic-ai`，再运行 `cd cloud-clinic-ai`。这份 bundle 是新分支的完整 Git 历史，**不是 ZIP**。
+1. 首次从 GitHub 获取：用有该私有仓库权限的账号，在 PowerShell 执行 `git clone --branch development --single-branch https://github.com/IngridShin/cloud-clinic.git cloud-clinic-dev`，再执行 `cd cloud-clinic-dev`。请使用新的目标目录。已有 GitHub 工作副本或只有离线 bundle，请按 [Windows 指南：选择获取方式](docs/WINDOWS.md#获取工程) 操作，不要覆盖原目录。
 2. 启动 Docker Desktop（Linux 容器）。在仓库根目录的 PowerShell 运行 **`.\Start-Clinic.ps1`**。首次需联网下载镜像、构建依赖和约 2.5 GB 模型，请等到终端显示 Ready；启动脚本只在首次生成本机演示口令。已有缓存和模型卷时不必重新拉取权重。
 3. 打开 **http://localhost:8090**，在「选科与医生比较」展开「AI 辅助选科」。输入 **上次来过，这回想再约一次**。得到候选后点「确认科室并查号」；此时只查号，不占号。可不登录、切换到手动选择或用原标签入口。为识别默认网络超时与实际推理，可对照 [AI 验收记录](docs/AI-VERIFICATION.md)。
 4. 只想先体验原预约业务：`.\Start-Clinic.ps1 -NoAI`。AI 入口会说明未启用并提供手动入口。停止用 `docker compose --profile ai stop`，不要删除卷。
