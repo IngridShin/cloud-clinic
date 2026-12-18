@@ -4,7 +4,8 @@ INSERT INTO campus VALUES('east','东院区'),('west','西院区');
 INSERT INTO department(id,name,scope,limits_text,status) VALUES('general','全科门诊','日常健康咨询、复诊分流','仅模拟预约，不提供诊疗','ACTIVE'),('joint','关节门诊','关节活动与运动咨询',NULL,'ACTIVE');
 INSERT INTO dept_guide VALUES('general','east','一层蓝色服务台｜提前15分钟报到｜咨询：东区服务台'),('general','west','一层西区大厅｜提前10分钟报到｜咨询：西区服务台'),('joint','east','二层绿色服务台｜提前10分钟报到｜咨询：关节门诊');
 INSERT INTO doctor(id,department_id,name,scope) VALUES('d1','general','林医生','日常健康咨询'),('d2','general','周医生','健康咨询和复诊'),('d3','joint','秦医生','运动与关节咨询');
-INSERT INTO triage_rule VALUES('rule-g',1,'general','健康咨询,复诊,全科','接诊范围含日常咨询与复诊','PUBLISHED'),('rule-j',1,'joint','关节,运动,活动','接诊范围含关节与运动咨询','PUBLISHED');
+INSERT INTO triage_rule(id,version,department_id,reason,status) VALUES('rule-g',1,'general','接诊范围含日常咨询与复诊','PUBLISHED'),('rule-j',1,'joint','接诊范围含关节与运动咨询','PUBLISHED');
+INSERT INTO triage_rule_tag(rule_id,version,tag,display_order) VALUES('rule-g',1,'健康咨询',1),('rule-g',1,'复诊',2),('rule-g',1,'全科',3),('rule-j',1,'关节',1),('rule-j',1,'运动',2),('rule-j',1,'活动',3);
 SET @d=DATE_ADD(DATE(UTC_TIMESTAMP()+INTERVAL 8 HOUR),INTERVAL 2 DAY);
 INSERT INTO schedule(id,doctor_id,campus_id,local_day,status,cancel_cutoff,reschedule_cutoff,guide_override) VALUES
 ('sc1','d1','east',@d,'OPEN',TIMESTAMP(@d,'00:00:00'),TIMESTAMP(@d,'00:00:00'),NULL),

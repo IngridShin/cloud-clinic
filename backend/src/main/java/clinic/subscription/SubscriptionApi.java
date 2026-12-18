@@ -52,18 +52,20 @@ public class SubscriptionApi {
                       ? null
                       : st(
                           d.one(
-                              "select id from access_grant where patient_id=? and proxy_id=? and"
-                                  + " status='ACTIVE' and expires_at>utc_timestamp(6) and"
-                                  + " find_in_set('SUBSCRIBE',scopes)>0 order by expires_at desc,id"
-                                  + " limit 1 for share",
+                              "select live.id from access_grant live join resolved_grant g on"
+                                  + " g.id=live.id join access_grant_scope gs on"
+                                  + " gs.grant_id=live.id where g.patient_id=? and g.proxy_id=? and"
+                                  + " live.status='ACTIVE' and live.expires_at>utc_timestamp(6) and"
+                                  + " gs.scope_code='SUBSCRIBE' order by g.expires_at desc,g.id"
+                                  + " limit 1 for share of live",
                               p,
                               a.id()),
                           "id");
               String id = id("sub");
               d.db.update(
                   "insert into"
-                      + " subscription(id,actor_id,patient_id,department_id,doctor_id,day_from,day_to,period,expires_at,status,grant_id)"
-                      + " values(?,?,?,?,?,?,?,?,?,'WAITING',?)",
+                      + " subscription(id,actor_id,patient_id,department_id,doctor_id,day_from,day_to,period,status,grant_id)"
+                      + " values(?,?,?,?,?,?,?,?,'WAITING',?)",
                   id,
                   a.id(),
                   p,
@@ -72,7 +74,6 @@ public class SubscriptionApi {
                   f,
                   to,
                   period,
-                  exp,
                   grant);
               if (d.exists(
                   "select a.id from appointment a join slot s on s.id=a.slot_id join schedule sc on"
@@ -87,13 +88,14 @@ public class SubscriptionApi {
                   f,
                   to,
                   period)) d.db.update("update subscription set status='SATISFIED' where id=?", id);
+              var saved = d.one("select status,expires_at from subscription where id=?", id);
               return m(
                   "subscriptionId",
                   id,
                   "expiresAt",
-                  iso(exp),
+                  iso(saved.get("expires_at")),
                   "status",
-                  d.one("select status from subscription where id=?", id).get("status"));
+                  saved.get("status"));
             }));
   }
 

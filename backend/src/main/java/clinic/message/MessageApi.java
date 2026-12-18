@@ -29,9 +29,12 @@ public class MessageApi {
     boolean only = "true".equalsIgnoreCase(st(p, "unread"));
     var x =
         d.db.queryForList(
-            "select id as messageId,kind,ref_id as refId,is_read as isRead,created_at as createdAt"
-                + " from inbox_message where recipient_id=? and (?=false or is_read=false) order by"
-                + " created_at desc,id desc limit ? offset ?",
+            "select m.id as messageId,case when right(e.event_type,8)='_RELEASE' then"
+                + " 'SLOT_AVAILABLE' else e.event_type end as kind, case when"
+                + " right(e.event_type,8)='_RELEASE' then e.slot_id else e.ref_id end as refId,"
+                + " m.is_read as isRead,m.created_at as createdAt from inbox_message m join"
+                + " outbox_event e on e.id=m.event_id where m.recipient_id=? and (?=false or"
+                + " m.is_read=false) order by m.created_at desc,m.id desc limit ? offset ?",
             a.id(),
             only,
             size,

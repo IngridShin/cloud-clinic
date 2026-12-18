@@ -1,4 +1,4 @@
-name: cloud-clinic
+name: cloud-clinic-normalized
 services:
   mysql:
     image: mysql:8.4
@@ -32,6 +32,6 @@ services:
   web:
     build: ./frontend
     depends_on: [backend]
-    ports: ["127.0.0.1:${CLINIC_WEB_PORT:-8088}:80"]
+    ports: ["127.0.0.1:${CLINIC_WEB_PORT:-8089}:80"]
 volumes:
   clinic_db:

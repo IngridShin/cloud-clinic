@@ -44,6 +44,7 @@ test "$(sql -Nse "SELECT COUNT(*) FROM outbox_event WHERE event_type='CANCEL_REL
 echo 'PASS SQL: exactly one active booking for the contended slot; one release event for ten cancellation retries.'
 if [[ -n "${CLINIC_EXTRA_TEST:-}" ]]; then python3 "$CLINIC_EXTRA_TEST"; fi
 if [[ "${CLINIC_FULL_TEST:-0}" = 1 ]]; then
+    python3 "$ROOT/tests/normalization.py"
     python3 "$ROOT/tests/acceptance.py"
     python3 "$ROOT/tests/expiry-race.py"
     python3 "$ROOT/tests/failure-recovery.py"

@@ -313,7 +313,7 @@ onMounted(() => run(init));
       </div>
       <div class="user">
         <span v-if="auth.user">{{ auth.user.name }}</span
-        ><button v-if="auth.user" class="ghost" @click="run(logout)">
+        ><button v-if="auth.user" class="ghost" :disabled="busy" @click="run(logout)">
           退出</button
         ><button v-else @click="loginOpen = true">登录演示账号</button>
       </div>
