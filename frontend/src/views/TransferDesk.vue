@@ -1,4 +1,5 @@
 <script setup>
+import "../clinical-workspace-v11.css";
 import { ref, onMounted } from "vue";
 import { api, fmt } from "../api/http";
 const props = defineProps({ visit: Object, registrar: Boolean });
@@ -75,8 +76,9 @@ onMounted(() =>
 );
 </script>
 <template>
-  <section class="panel transfer">
-    <h3>{{ registrar ? "入院登记工作台" : "转住院与办理状态" }}</h3>
+  <section class="panel transfer cw-transfer" :class="{'cw-admission': registrar}">
+    <header class="cw-transfer-head">
+    <component :is="registrar ? 'h2' : 'h3'">{{ registrar ? "入院登记工作台" : "转住院与办理状态" }}</component>
     <p class="meta">
       {{
         registrar
@@ -84,7 +86,8 @@ onMounted(() =>
           : "本次门诊可发起一份申请。结诊不撤销已提交的申请。"
       }}
     </p>
-    <form v-if="registrar" class="fields" @submit.prevent="run(read)">
+    </header>
+    <form v-if="registrar" class="fields cw-transfer-filter" @submit.prevent="run(read)">
       <label
         >就诊号或申请号<input
           v-model="q"
@@ -99,7 +102,11 @@ onMounted(() =>
     <p v-if="note" role="status" :class="failed ? 'warn' : 'notice'">
       {{ note }}
     </p>
-    <p v-if="loaded && !rows.length">暂无匹配的住院申请。</p>
+    <div v-if="registrar" class="cw-section-head">
+      <h3>本院区申请队列</h3><span v-if="loaded" class="cw-count">{{ rows.length }} 条</span>
+    </div>
+    <p v-if="!loaded && busy" class="cw-empty-state" role="status">正在读取申请…</p>
+    <p v-if="loaded && !rows.length" class="cw-empty-state">暂无匹配的住院申请。</p>
     <form
       v-if="
         !registrar && loaded && !rows.length && visit.chart && !visit.closedAt
@@ -124,26 +131,24 @@ onMounted(() =>
           required
           maxlength="240"
           v-model="reason" /></label
-      ><button :disabled="busy">提交转住院申请</button>
+      ><button class="ghost" :disabled="busy">提交转住院申请</button>
     </form>
     <div v-for="r in rows" :key="r.requestId" class="sub transfer-row">
-      <strong
-        >{{ r.state === "PENDING" ? "待登记" : "已入院" }} ·
-        {{ r.targetName }}</strong
-      >
-      <p>
-        申请号：<b data-testid="transfer-id">{{ r.requestId }}</b
-        ><br />就诊号：{{ r.visitId }}<br />就诊人：{{ r.patientId }} ·
-        申请人：{{ r.requestedBy }}<br />原因：{{ r.reason }}
-      </p>
-      <p v-if="r.admissionId">
-        住院号：<b data-testid="admission-id">{{ r.admissionId }}</b
-        ><br />登记：{{ r.registeredBy }} · {{ fmt(r.registeredAt) }}
+      <div class="cw-transfer-row-head"><b>{{ r.targetName }}</b><span class="op-state">{{ r.state === "PENDING" ? "待登记" : "已入院" }}</span></div>
+      <dl class="cw-facts">
+        <div><dt>就诊人</dt><dd>{{ r.patientId }}</dd></div>
+        <div><dt>申请人</dt><dd>{{ r.requestedBy }}</dd></div>
+        <div><dt>申请号</dt><dd data-testid="transfer-id">{{ r.requestId }}</dd></div>
+        <div><dt>就诊号</dt><dd>{{ r.visitId }}</dd></div>
+      </dl>
+      <p class="cw-transfer-note">申请原因：{{ r.reason }}</p>
+      <p v-if="r.admissionId" class="cw-reference">
+        住院号：<b data-testid="admission-id">{{ r.admissionId }}</b><br />登记：{{ r.registeredBy }} · {{ fmt(r.registeredAt) }}
       </p>
       <button
         v-if="registrar && r.state === 'PENDING'"
         :disabled="busy"
-        @click="select(r)"
+        class="ghost" :aria-expanded="selected?.requestId===r.requestId" @click="select(r)"
       >
         核对本申请
       </button>
@@ -153,7 +158,7 @@ onMounted(() =>
           selected?.requestId === r.requestId &&
           r.state === 'PENDING'
         "
-        class="fields"
+        class="fields cw-confirm-admission"
         @submit.prevent="run(admit)"
       >
         <label

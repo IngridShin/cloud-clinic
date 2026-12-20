@@ -112,8 +112,10 @@ onUnmounted(() => clearInterval(timer));
 </script>
 <template>
   <div class="reschedule">
-    <h3>安全改约</h3>
-    <p>先暂锁一个新号，核对后再换；暂锁失败或到期不会退掉原号。</p>
+    <div class="hold-heading">
+      <h3>安全改约</h3>
+      <p>先暂锁一个新号，核对后再换；暂锁失败或到期不会退掉原号。</p>
+    </div>
     <div v-if="!detail.activeHold">
       <div class="fields">
         <label
@@ -141,7 +143,7 @@ onUnmounted(() => clearInterval(timer));
       >
     </div>
     <div v-else-if="hold">
-      <b>暂锁剩余 {{ seconds }} 秒</b>
+      <b class="hold-clock">暂锁剩余 {{ seconds }} 秒</b>
       <p>截止：{{ fmt(hold.expiresAt) }}（服务器时间）</p>
       <ul>
         <li v-for="c in hold.changes">

@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, nextTick, onMounted } from "vue";
+import "../clinical-workspace-v11.css";
 import TransferDesk from "./TransferDesk.vue";
 import ClinicalReport from "./ClinicalReport.vue";
 import { api, auth, money, fmt } from "../api/http";
@@ -48,7 +49,8 @@ const q = ref(""),
   result = ref(""),
   busy = ref(false),
   banner = ref(""),
-  error = ref(false);
+  error = ref(false),
+  feedbackTarget = ref("queue");
 const drug = ref(""),
   spec = ref(""),
   quantity = ref(""),
@@ -77,8 +79,9 @@ async function previewRegistration() {
 let intent = null;
 const base = "/outpatient",
   visitUrl = () => base + "/visits/" + encodeURIComponent(visit.value.visitId);
-async function run(fn) {
+async function run(fn, target = "queue") {
   if (busy.value) return;
+  feedbackTarget.value = target;
   busy.value = true;
   error.value = false;
   banner.value = "";
@@ -238,32 +241,80 @@ async function closeVisit() {
   await queue();
   banner.value = "本次就诊已结束，记录保留供查询。";
 }
-const hint = computed(() =>
-  role === "CASHIER"
-    ? "核对报到卡的预约编号和实际就诊人编号。教学演练允许对未过期的未来样例提前报到，登记后再模拟收费。"
-    : role === "DOCTOR"
-      ? "仅显示排给本医生且完成模拟收费的就诊。接诊后按需开单，无需经过所有分支。"
-      : "只显示本岗位的单据。核对同一就诊与单据编号后提交执行结果。",
-);
+// 以下仅包含界面文案和焦点管理；业务状态、权限筛选及写入请求仍由上面的既有方法负责。
+const display = {
+  CASHIER: {queue:"登记与收费队列", subject:"就诊", task:"选择就诊核对收费", step:"先用报到卡核对并登记，再按登记时的挂号费办理模拟收费。"},
+  DOCTOR: {queue:"接诊队列", subject:"就诊", task:"选择就诊查看记录", step:"从本医生的已收费就诊中选择记录，再填写门诊记录、签发单据或查看回传结果。"},
+  EXAM: {queue:"检查单队列", subject:"单据", task:"选择检查单", step:"核对就诊人与检查单，录入并回传本次检查结果。"},
+  LAB: {queue:"检验单队列", subject:"单据", task:"选择检验单", step:"核对就诊人后，按单据逐项录入检验值、单位及结果。"},
+  PROCEDURE: {queue:"处置单队列", subject:"单据", task:"选择处置单", step:"核对就诊人与处置项目，登记本次处置执行情况。"},
+  PHARMACY: {queue:"待办与已发处方", subject:"处方", task:"选择处方核对发药", step:"先核对就诊人，再对照签发明细复核药品、规格和数量。"},
+}[role];
+const detailRegion = ref(null), queueRegion = ref(null);
+const mobileDetail = ref(false);
+let queueScroll = 0;
+const showingDetail = computed(() => mobileDetail.value && Boolean(visit.value || chosen.value));
+const narrow = () => window.matchMedia("(max-width: 760px)").matches;
+
+function currentRow(row) {
+  return row.orderId ? chosen.value?.orderId === row.orderId : visit.value?.visitId === row.visitId;
+}
+async function showDetails() {
+  mobileDetail.value = true;
+  await nextTick();
+  if (narrow()) {
+    detailRegion.value?.focus({ preventScroll: true });
+    detailRegion.value?.scrollIntoView({ behavior: "instant", block: "start" });
+  }
+}
+async function pickAndShow(row) {
+  if (narrow()) queueScroll = window.scrollY;
+  // 手机从队列重开同一条记录时继续手头的输入；切换记录时仍走原有读取。
+  if (!(narrow() && currentRow(row))) await pick(row);
+  await showDetails();
+}
+async function returnToQueue() {
+  mobileDetail.value = false;
+  await nextTick();
+  const selected = queueRegion.value?.querySelector(".queue-selected button");
+  const target = selected || queueRegion.value;
+  window.scrollTo({ top: queueScroll, behavior: "instant" });
+  const box = selected?.getBoundingClientRect();
+  const topBar = document.querySelector("#app > header")?.getBoundingClientRect().bottom ?? 0;
+  // 新登记或刷新后队列可能变短，原滚动位置不能保证仍能看到当前项。
+  if (!selected || box.top < Math.max(topBar, 0) || box.bottom > window.innerHeight) {
+    target?.scrollIntoView({ behavior: "instant", block: selected ? "center" : "start" });
+  }
+  target?.focus({ preventScroll: true });
+}
+async function registerAndShow() {
+  if (narrow()) queueScroll = window.scrollY;
+  await register();
+  feedbackTarget.value = "charge";
+  await showDetails();
+}
+function jumpTo(id) {
+  const target = detailRegion.value?.querySelector("#" + id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ behavior: "instant", block: "start" });
+}
+function feedbackFor(target) {
+  return banner.value && feedbackTarget.value === target;
+}
 onMounted(() => run(queue));
 </script>
 <template>
-  <section class="panel outpatient">
-    <div class="section-head">
-      <span class="step">院</span>
-      <div>
-        <h2>{{ roles[role] }}工作台</h2>
-        <p>{{ hint }}</p>
-      </div>
-    </div>
-    <p class="op-tip">
-      课程模拟 · 只填虚构文字，本系统不提供医疗建议或真实收费。
-    </p>
+  <section class="panel outpatient cw-workspace cw-layout-v12" :class="{'doctor-bento': role === 'DOCTOR', 'cw-mobile-detail-open': showingDetail}">
+    <header class="cw-title">
+      <div><h2>{{ roles[role] }}工作台</h2><p>{{ display.step }}</p></div>
+      <span class="cw-context">院内业务</span>
+    </header>
     <form
       v-if="role === 'CASHIER'"
-      class="sub fields"
-      @submit.prevent="run(previewRegistration)"
+      class="sub fields cw-registration" aria-labelledby="cw-new-registration"
+      @submit.prevent="run(previewRegistration, 'registration')"
     >
+      <h3 id="cw-new-registration">预约报到登记</h3>
       <label
         >预约编号<input
           v-model="aid"
@@ -289,11 +340,23 @@ onMounted(() => run(queue));
           {{ fmt(registrationPreview.endsAt) }}（北京时间） · 挂号费
           {{ money(registrationPreview.feeCents) }}
         </p>
-        <button type="button" :disabled="busy" @click="run(register)">
+        <button type="button" :disabled="busy" @click="run(registerAndShow, 'registration')">
           核对并登记
         </button>
       </div>
+      <p v-if="feedbackFor('registration')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
     </form>
+    <!-- 使用一个读屏提示源；对应操作旁的可见副本不重复播报。 -->
+    <p v-if="banner" class="sr-only" role="status">
+      {{ banner }}
+    </p>
+    <div class="op-split">
+      <aside class="op-rail">
+        <section class="queue-side cw-queue" ref="queueRegion" tabindex="-1" aria-labelledby="cw-queue-label">
+          <div class="cw-section-head"><h3 id="cw-queue-label">{{ display.queue }}</h3>
+            <span v-if="queueLoaded" class="cw-count" aria-label="当前队列条数">{{ items.length }} 条</span>
+          </div>
+          <p class="cw-caption">最近 80 条，可按完整编号查历史。</p>
     <form
       class="fields op-query"
       @submit.prevent="
@@ -301,6 +364,7 @@ onMounted(() => run(queue));
           await queue();
           visit = null;
           chosen = null;
+          mobileDetail = false;
         })
       "
     >
@@ -319,64 +383,83 @@ onMounted(() => run(queue));
         刷新当前状态
       </button>
     </form>
-    <p v-if="banner" :class="error ? 'warn' : 'notice'" role="status">
-      {{ banner }}
-    </p>
-    <div class="op-split">
-      <section>
-        <h3>工作队列</h3>
-        <p class="meta">默认显示近期 80 条，可按完整编号查历史。</p>
-        <p v-if="queueLoaded && !items.length">暂无匹配记录。</p>
+        <p v-if="feedbackFor('queue')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+        <p v-if="!queueLoaded && busy" class="cw-empty-state" role="status">正在读取本岗队列…</p>
+        <p v-if="queueLoaded && !items.length" class="cw-empty-state">暂无匹配记录。可清空查询条件后重新查询。</p>
         <article
           v-for="x in items"
           :key="x.orderId || x.visitId"
           class="op-tile"
+          :class="{ 'queue-selected': x.orderId ? chosen?.orderId === x.orderId : visit?.visitId === x.visitId }"
         >
-          <div class="op-state">
-            {{ stateName(x) }}<span v-if="x.kind"> · {{ types[x.kind] }}</span>
+          <div class="cw-row-main">
+            <strong>{{ x.title || x.patientName }}</strong>
+            <span class="op-state" :class="{'cw-finished':x.state==='CLOSED' || x.state==='DONE'}">{{ stateName(x) }}</span>
           </div>
-          <strong>{{ x.title || x.patientName }}</strong
-          ><small>{{ x.visitId }}</small>
+          <small><template v-if="x.orderId">{{ types[x.kind] }} · {{ x.orderId }}<br /></template>就诊号 {{ x.visitId }}</small>
           <button
             type="button"
             class="ghost"
             :disabled="busy"
-            @click="run(() => pick(x))"
+            :aria-current="currentRow(x) ? 'true' : undefined" aria-controls="cw-detail"
+            @click="run(() => pickAndShow(x))"
           >
             {{ isExecutor ? "查看单据" : "打开就诊" }}
           </button>
         </article>
       </section>
-      <section>
+      </aside>
+      <section class="clinic-detail-side" ref="detailRegion" tabindex="-1" id="cw-detail" aria-label="当前记录详情">
+        <button v-if="visit || chosen" class="ghost cw-back" type="button" :disabled="busy" @click="returnToQueue"><span aria-hidden="true">← </span>返回工作队列</button>
         <div v-if="visit" class="sub op-detail">
-          <span class="op-state">{{ states[visit.state] }}</span>
-          <h3>门诊就诊记录</h3>
-          <p>
-            就诊编号：<b data-testid="visit-id">{{ visit.visitId }}</b
-            ><br />预约编号：{{ visit.appointmentId }}<br />就诊人：{{
-              visit.patientName
-            }}（{{ visit.patientId }}） · {{ visit.doctorName }}
-          </p>
-          <p>
-            登记：{{ visit.cashierId }} · {{ fmt(visit.registeredAt)
-            }}<br /><template v-if="visit.receiptId"
-              >模拟收费：{{ money(visit.amountCents) }} ·
-              {{ visit.chargedBy }} · {{ fmt(visit.paidAt) }}<br />凭据：{{
-                visit.receiptId
-              }}</template
-            ><template v-else
-              >尚未模拟收费，应收 {{ money(visit.feeCents) }}</template
-            >
-          </p>
+          <header class="cw-detail-title cw-visit-heading">
+            <div>
+              <span class="cw-kicker">门诊就诊记录</span>
+              <h3>{{ visit.patientName }} <small>{{ visit.patientId }}</small></h3>
+              <p>就诊号 <b data-testid="visit-id">{{ visit.visitId }}</b></p>
+            </div>
+            <span class="op-state">{{ states[visit.state] }}</span>
+          </header>
+          <dl v-if="role === 'CASHIER'" class="cw-facts cw-visit-references">
+            <div><dt>接诊医生</dt><dd>{{ visit.doctorName }}</dd></div>
+            <div><dt>预约号</dt><dd>{{ visit.appointmentId }}</dd></div>
+          </dl>
+          <div v-if="role === 'CASHIER'" class="cw-charge" aria-label="登记与收费">
+            <div><b>{{ money(visit.receiptId ? visit.amountCents : visit.feeCents) }}</b>
+              <span>{{ visit.receiptId ? "已模拟收费" : "尚未模拟收费" }}</span></div>
+            <p v-if="visit.receiptId">凭据 {{ visit.receiptId }} · {{ visit.chargedBy }} · {{ fmt(visit.paidAt) }}</p>
+            <p>登记 {{ visit.cashierId }} · {{ fmt(visit.registeredAt) }}</p>
+          </div>
           <button
             v-if="role === 'CASHIER' && !visit.receiptId"
             :disabled="busy"
-            @click="run(markPaid)"
+            @click="run(markPaid, 'charge')"
           >
             确认模拟挂号收费
           </button>
+          <p v-if="feedbackFor('charge')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
           <template v-if="role === 'DOCTOR'">
-            <form v-if="!visit.closedAt" @submit.prevent="run(saveChart)">
+            <nav class="cw-record-jumps" aria-label="门诊记录页内导航">
+              <button type="button" @click="jumpTo('cw-record-chart')">门诊记录</button>
+              <button type="button" @click="jumpTo('cw-record-orders')">单据与结果</button>
+              <button type="button" @click="jumpTo('cw-record-transfer')">转住院</button>
+            </nav>
+            <details class="cw-visit-meta">
+              <summary>预约与收费凭据</summary>
+              <dl class="cw-facts cw-visit-references">
+                <div><dt>接诊医生</dt><dd>{{ visit.doctorName }}</dd></div>
+                <div><dt>预约号</dt><dd>{{ visit.appointmentId }}</dd></div>
+              </dl>
+              <div class="cw-charge" aria-label="登记与收费">
+                <div><b>{{ money(visit.receiptId ? visit.amountCents : visit.feeCents) }}</b>
+                  <span>{{ visit.receiptId ? "已模拟收费" : "尚未模拟收费" }}</span></div>
+                <p v-if="visit.receiptId">凭据 {{ visit.receiptId }} · {{ visit.chargedBy }} · {{ fmt(visit.paidAt) }}</p>
+                <p>登记 {{ visit.cashierId }} · {{ fmt(visit.registeredAt) }}</p>
+              </div>
+            </details>
+            <section id="cw-record-chart" class="cw-record-section" tabindex="-1" aria-labelledby="cw-chart-title">
+            <h3 id="cw-chart-title">门诊记录</h3>
+            <form class="main-chart cw-chart" v-if="!visit.closedAt" @submit.prevent="run(saveChart, 'chart')">
               <label
                 >虚构门诊记录<textarea
                   v-model="chart"
@@ -393,11 +476,16 @@ onMounted(() => run(queue));
               }}
               · {{ fmt(visit.closedAt) }}
             </p>
+            <p v-if="feedbackFor('chart')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+            </section>
+            <section id="cw-record-orders" class="cw-record-section" tabindex="-1" aria-labelledby="cw-orders-title">
+            <h3 id="cw-orders-title">本次就诊的单据与结果</h3>
             <form
               v-if="visit.chart && !visit.closedAt"
-              class="sub"
-              @submit.prevent="run(issue)"
+              class="sub cw-orderform"
+              @submit.prevent="run(issue, 'orders')"
             >
+              <h3>签发本次单据</h3>
               <label
                 >单据类型<select v-model="kind">
                   <option v-for="(label, k) in types" :value="k">
@@ -434,12 +522,11 @@ onMounted(() => run(queue));
                     step="1"
                     required /></label
               ></template>
-              <button :disabled="busy">签发单据</button>
+              <button class="ghost" :disabled="busy">签发单据</button>
             </form>
-            <TransferDesk :key="visit.visitId" :visit="visit" />
-            <h3>本次就诊的单据与结果</h3>
-            <p v-if="!visit.orders?.length">尚未开单；无需执行未开立的分支。</p>
-            <article class="op-tile" v-for="o in visit.orders" :key="o.orderId">
+            <p v-if="feedbackFor('orders')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+            <p v-if="!visit.orders?.length" class="cw-empty-state">尚未开单；无需执行未开立的分支。</p>
+            <article class="op-tile cw-order-row" v-for="o in visit.orders" :key="o.orderId">
               <strong>{{ types[o.kind] }} · {{ o.title }}</strong
               ><small>{{ o.orderId }}</small>
               <p>
@@ -475,33 +562,41 @@ onMounted(() => run(queue));
                 "
                 class="ghost"
                 :disabled="busy"
-                @click="run(() => review(o))"
+                @click="run(() => review(o), 'review-' + o.orderId)"
               >
                 标记结果已阅
               </button>
+              <p v-if="feedbackFor('review-' + o.orderId)" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
             </article>
+            </section>
+            <section id="cw-record-transfer" class="cw-record-section" tabindex="-1" aria-label="转住院与办理状态">
+              <TransferDesk :key="visit.visitId" :visit="visit" />
+            </section>
             <button
               v-if="visit.chart && !visit.closedAt"
               class="ghost"
               :disabled="busy"
-              @click="run(closeVisit)"
+              @click="run(closeVisit, 'close')"
             >
               结束本次就诊
             </button>
+            <p v-if="feedbackFor('close')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
           </template>
         </div>
         <div v-else-if="chosen" class="sub op-detail">
-          <span class="op-state">{{ stateName(chosen) }}</span>
-          <h3>{{ types[chosen.kind] }} · {{ chosen.title }}</h3>
-          <p>
-            就诊编号：{{ chosen.visitId }}<br />单据编号：{{ chosen.orderId
-            }}<br />就诊人：{{ chosen.patientId }}
-          </p>
-          <p v-if="chosen.signedItem">
+          <header class="cw-detail-title"><div><span class="cw-kicker">{{ types[chosen.kind] }}</span><h3>{{ chosen.title }}</h3></div>
+            <span class="op-state">{{ stateName(chosen) }}</span></header>
+          <dl class="cw-facts">
+            <div><dt>就诊人编号</dt><dd>{{ chosen.patientId }}</dd></div>
+            <div><dt>就诊号</dt><dd>{{ chosen.visitId }}</dd></div>
+            <div class="cw-wide"><dt>单据编号</dt><dd>{{ chosen.orderId }}</dd></div>
+          </dl>
+          <p v-if="chosen.signedItem" class="cw-reference">
             签发明细：{{ chosen.signedItem.drug }} /
             {{ chosen.signedItem.spec }} × {{ chosen.signedItem.quantity }}
           </p>
-          <form v-if="!chosen.doneAt" @submit.prevent="run(fulfill)">
+          <form v-if="!chosen.doneAt" class="cw-exec-form" @submit.prevent="run(fulfill, 'execution')">
+            <h3>{{ role==="PHARMACY" ? "发药复核" : "执行与回写" }}</h3>
             <label
               >复核就诊人编号<input required v-model="checkPid" maxlength="48"
             /></label>
@@ -569,10 +664,12 @@ onMounted(() => run(queue));
               {{ chosen.dispensedItem.quantity }}<br /></template
             >已由 {{ chosen.doneBy }} 于 {{ fmt(chosen.doneAt) }} 登记。
           </p>
+          <p v-if="feedbackFor('execution')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
         </div>
-        <p v-else class="sub">
-          从工作队列打开一条记录，查看详情和本岗位可执行的操作。
-        </p>
+        <div v-else class="cw-placeholder">
+          <span class="cw-kicker">当前{{ display.subject }}</span>
+          <h3>{{ display.task }}</h3><p>从工作队列打开一条记录，在这里核对资料并继续办理。</p>
+        </div>
       </section>
     </div>
     <ClinicalReport v-if="role === 'CASHIER'" />

@@ -1,0 +1,210 @@
+/* Shared UI shell; workflow components retain their own business state. */
+#app {
+  --ui-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --wash-top:rgba(237,244,251,.58);
+  --wash-bottom:rgba(242,246,251,.68);
+  isolation:isolate;
+}
+/* A single fixed visual foundation across all routes. Only the photo is blurred;
+   overscan avoids a bright clipped edge and the fallback remains blue-gray. */
+#app::before, #app::after { content:""; position:fixed; pointer-events:none; }
+#app::before {
+  z-index:-2; inset:-24px;
+  background:#d7dade url("/images/patient-workspace-backdrop.jpg") 50% 52% / cover no-repeat;
+  filter:blur(8px);
+}
+#app::after { z-index:-1; inset:0; background:linear-gradient(var(--wash-top),var(--wash-bottom)); }
+#app:has(.employee-shell) { --wash-top:rgba(237,244,251,.64); --wash-bottom:rgba(242,246,251,.74); }
+@media(max-width:680px) { #app::before { background-position:58% center; } }
+@media print, (forced-colors:active) { #app::before, #app::after { content:none; } }
+#app :is(.task-intro,.login-workspace,.records-workspace,.booking-review,.account-workspace) :is(h1,h2,h3) {
+  font-family:var(--ui-sans); font-weight:700; letter-spacing:0;
+}
+#app :is(h1,h2,h3)[tabindex="-1"], #app #login-account { scroll-margin-top:88px; }
+#app .system-header { border-bottom:1px solid var(--line); box-shadow:none; }
+#app .system-header .bar { min-height:60px; gap:16px; }
+#app .system-header .brand { margin-right:auto; gap:8px; flex:none; }
+#app .system-header .brandmark { color:var(--primary); background:var(--primary-tint); box-shadow:none; border:1px solid var(--primary-edge); }
+#app .system-header .brand > div { display:flex; align-items:center; gap:8px; }
+#app .system-header .brand small { white-space:nowrap; padding-left:8px; border-left:1px solid var(--line); }
+#app .system-header .user { gap:8px; min-width:0; }
+#app .system-header .account-name { display:grid; padding-right:8px; line-height:1.35; min-width:0; overflow-wrap:anywhere; }
+#app .system-header .account-name b { font-size:14px; }
+#app .system-header .desk-menu summary { color:var(--primary); }
+#app .system-header nav button { min-height:40px; border-radius:6px; }
+#app main.employee-shell { padding-top:16px; }
+#app .task-intro {
+  margin:16px 0; padding:8px 16px; gap:8px;
+  background:#fff; border:1px solid var(--line); border-radius:6px;
+}
+#app .task-intro h1 { margin:0; font-size:20px; line-height:28px; }
+#app .task-intro .lead { color:var(--muted); font-size:14px; }
+#app .patient-context { display:flex; align-items:center; flex-wrap:wrap; margin:0 0 16px; padding:8px 16px; gap:8px; background:#fff; border-color:var(--line); }
+#app .patient-context label { font-weight:650; }
+#app .patient-context select { min-width:0; max-width:100%; background:var(--inset); }
+#app .login-workspace {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);
+  gap:16px 24px; align-items:center; margin:16px 0 0; border-color:var(--primary-edge);
+}
+#app .login-workspace .login-copy p { color:var(--muted); margin:4px 0 0; }
+#app .login-workspace .fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0; }
+#app .login-workspace .form-actions { grid-column:1/-1; }
+#app .login-workspace .fields label { min-width:0; }
+#app .login-workspace .fields input { width:100%; }
+#app .form-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+#app .flow-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:16px; }
+#app .flow-head h2 { font-size:16px; margin:0; }
+#app .flow-head p { color:var(--muted); margin:4px 0 0; }
+#app .records-workspace { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,8fr); gap:16px; align-items:start; margin-bottom:24px; }
+#app .records-workspace > .panel { min-width:0; margin:0; }
+#app .record-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding:8px; }
+#app .record-row > span { display:grid; min-width:0; overflow-wrap:anywhere; }
+#app .record-row .record-id { font-size:14px; }
+#app .record-row.is-selected { background:var(--primary-tint); }
+#app .record-row .ghost { min-height:36px; }
+#app .record-idle { background:var(--inset); }
+#app :is(.record-idle,.empty-state) p, #app .empty-state { color:var(--muted); }
+#app .empty-state { padding:12px; background:var(--inset); border:1px solid var(--line); border-radius:6px; }
+#app .record-state { flex:none; padding:2px 8px; border-radius:6px; background:var(--inset); color:var(--muted); font-size:12px; }
+#app .record-state.is-active { color:var(--primary); background:var(--primary-tint); }
+#app .visit-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 16px; margin:0 0 16px; padding:16px; background:var(--inset); border:1px solid var(--line); border-radius:6px; }
+#app .visit-facts dt { color:var(--muted); font-size:12px; }
+#app .visit-facts dd { margin:4px 0 0; font-size:14px; font-weight:650; overflow-wrap:anywhere; }
+#app .arrival-guide { padding:8px 12px; border-left:3px solid var(--primary-edge); background:var(--inset); }
+#app .arrival-guide strong { display:block; }
+#app .cutoff-line { color:var(--muted); font-size:12px; }
+#app .record-actions .cancel-confirm { margin:8px 0; }
+#app .hold-heading { display:block; margin-bottom:8px; }
+#app .hold-heading p { color:var(--muted); margin:0; }
+#app .record-actions .reschedule { border-top:1px solid var(--line); }
+#app .record-actions .hold-clock { padding:8px 12px; background:var(--primary-tint); border-radius:6px; }
+#app .account-workspace .account-block { border:1px solid var(--line); border-radius:6px; margin-top:8px; padding:0 16px; background:#fff; }
+#app .account-workspace .account-block > summary { color:var(--text); padding:12px 0; margin-bottom:0; font-size:16px; }
+#app .account-workspace .account-block > summary:hover { color:var(--primary); }
+#app .account-workspace .account-block[open] { padding-bottom:16px; }
+#app .account-workspace .account-block[open] > summary { border-bottom:1px solid var(--line); margin-bottom:12px; }
+#app .account-workspace .account-flow { display:grid; gap:8px; }
+#app .account-workspace .account-flow > .account-block { margin:0; }
+#app .account-workspace .account-form { padding:0; margin-top:8px; }
+#app .account-workspace .account-form div.fields { margin:0; }
+#app .account-workspace .request-scope { min-width:0; width:100%; margin:0; padding:8px 12px; border:1px solid var(--line); border-radius:6px; }
+#app .account-workspace .request-scope legend { font-size:12px; color:var(--muted); }
+#app .account-workspace .request-options { display:flex; gap:4px 16px; flex-wrap:wrap; }
+#app .account-workspace .context-note { margin:0 0 8px; color:var(--muted); font-size:14px; overflow-wrap:anywhere; }
+#app .account-workspace .account-subtitle { padding-top:12px; margin:12px 0 8px; border-top:1px solid var(--line); }
+#app .account-workspace #manage-people { scroll-margin-top:88px; }
+@media(max-width:900px) {
+  #app .system-header .brand small { display:none; }
+  #app .visit-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:680px) {
+  #app .system-header .bar { min-height:56px; margin-inline:auto; flex-wrap:wrap; justify-content:space-between; gap:4px 8px; }
+  #app .system-header .brandmark { width:28px; height:28px; }
+  #app .system-header .brandmark svg { width:20px; height:20px; }
+  #app .system-header .user { flex:1 1 auto; padding:0; align-items:center; justify-content:flex-end; }
+  #app .system-header nav { order:3; margin:0; width:100%; }
+  #app .system-header .desk-menu summary { font-size:12px; }
+  #app .system-header #demo-login-entry { padding-inline:8px; font-size:12px; }
+  #app main.employee-shell { padding-top:12px; }
+  #app .records-workspace { grid-template-columns:minmax(0,1fr); gap:12px; }
+  #app .login-workspace { grid-template-columns:minmax(0,1fr); gap:8px; padding:16px; }
+  #app .login-workspace .fields { display:grid; gap:8px; }
+  #app .task-intro > div { width:100%; }
+  #app .patient-context { justify-content:space-between; }
+  #app .patient-context select { max-width:calc(100% - 82px); }
+  #app .visit-facts { gap:8px; padding:12px; }
+  #app .account-workspace .account-block { padding-inline:12px; }
+  #app .account-workspace .flow-head { flex-wrap:wrap; }
+}
+/* Patient landing and guide use simple service-led layouts, not campaign banners. */
+body:has(.portal-front) { background:var(--canvas); }
+/* 首页卡片作为一个整体放在导航下方的可视区域居中。
+   64px 导航 + 1px 分隔线；内容高于视口时保留安全边距，继续用自然滚动。 */
+#app .portal-front {
+  display:flex; flex-direction:column; justify-content:center; margin:0; padding-block:24px;
+  min-block-size:calc(100vh - 65px);
+  min-block-size:calc(100svh - 65px);
+}
+/* 操作提示不是首页卡片组的一部分，提示出现时不额外推低主入口。 */
+#app .portal-shell:has(> .notice, > .warn, > .login-workspace) > .portal-front { min-block-size:0; }
+#app .portal-front .portal-hero {
+  border:1px solid var(--line); border-radius:6px; background:#fff; gap:16px; padding:8px;
+}
+#app .portal-front .portal-copy { grid-column:span 7; padding:24px; min-height:208px; }
+#app .portal-front .portal-copy h1 { margin:8px 0 4px; line-height:28px; }
+#app .portal-front .portal-summary { max-width:36em; margin:0; }
+#app .portal-front .portal-actions { margin:16px 0 0; }
+#app .portal-front .portal-photo { grid-column:span 5; min-height:192px; border-radius:6px; }
+#app .portal-front .portal-photo img { object-position:center 66%; }
+#app .portal-front .portal-service-panel { margin:24px 0 0; }
+#app .portal-service-panel > h2 { margin:0 0 8px; font:700 16px/24px var(--ui-sans); }
+#app .portal-front .portal-services {
+  grid-template-columns:repeat(12,minmax(0,1fr)); padding:0; gap:16px; border:0; box-shadow:none; clip-path:none; background:transparent;
+}
+#app .portal-front .portal-service {
+  grid-column:span 3; padding:16px; border:1px solid var(--line); border-radius:6px; min-width:0; gap:4px;
+}
+#app .portal-front .portal-service-records {
+  grid-column:span 6; padding:16px 20px; border-color:var(--primary-edge);
+}
+#app .portal-front .portal-service-records .portal-service-name b { font-size:20px; line-height:28px; }
+#app .portal-front .portal-service + .portal-service::before { content:none; }
+#app .portal-front .portal-service-top { margin:0 0 4px; }
+#app .portal-front .portal-service-name b { font:700 16px/24px var(--ui-sans); letter-spacing:0; }
+#app .portal-front .portal-service-desc { font-size:14px; line-height:1.55; }
+#app .portal-guide .guide-heading { margin:0 0 16px; }
+#app .portal-guide .guide-heading h1 { margin:0; font:700 20px/28px var(--ui-sans); letter-spacing:0; }
+#app .portal-guide .guide-heading p { color:var(--muted); margin:4px 0 0; }
+#app .portal-guide ol { display:grid; margin:0; gap:8px; }
+#app .portal-guide li { border:0; border-radius:6px; background:var(--inset); padding:12px 16px; }
+#app .portal-guide li > span { width:28px; flex:none; border-radius:6px; text-align:center; background:var(--primary-tint); color:var(--primary); }
+#app .portal-guide ol h2 { font:700 16px/24px var(--ui-sans); }
+#app .portal-guide .portal-actions { border-top:1px solid var(--line); padding-top:16px; margin-top:16px; }
+@media(max-width:680px) {
+  #app .portal-front { min-block-size:0; padding-block:12px 16px; }
+  #app .portal-front .portal-hero { gap:8px; }
+  #app .portal-front .portal-copy, #app .portal-front .portal-photo { grid-column:1/-1; }
+  #app .portal-front .portal-copy { min-height:0; padding:8px 8px 4px; }
+   #app .portal-front .portal-photo { height:clamp(88px,25vw,118px); min-height:0; }
+  #app .portal-front .portal-service-panel { margin:16px 0 0; }
+  #app .portal-front .portal-services { gap:8px; }
+  #app .portal-front .portal-service { grid-column:span 6; padding:12px; }
+  #app .portal-front .portal-service-records { grid-column:1/-1; }
+  #app .portal-front .portal-service-records .portal-service-name b { font-size:16px; line-height:24px; }
+  #app .portal-front .portal-service-desc { font-size:12px; }
+  #app .portal-guide li p { font-size:14px; }
+}
+@media(min-width:360px) and (max-width:680px) and (min-height:800px) {
+  #app .portal-front { padding-block-start:24px; }
+}
+
+/* V14: 短页在实际导航下方使用可用余量居中。长页没有余量时仍由上往下
+   自然滚动；核对、录入、结果详情继续保留原本的靠上位置。 */
+@media screen and (min-width:880px) and (min-height:640px) {
+  #app {
+    display:flex; flex-direction:column;
+    min-block-size:100vh; min-block-size:100svh;
+  }
+  #app > header { flex:none; }
+  #app > main.shell { margin-block:0; }
+
+  #app > main.shell:where(
+    :has(> .portal-guide),
+    :has(> .records-workspace):not(:has(.record-card)),
+    :has(> .account-workspace):not(:has(.account-people[open], .account-subscriptions[open])),
+    :has(> .booking-room .slot-empty):not(:has(.slot-card, .extra-filters[open], .booking-semantic[open], .tools-card details[open], #alternatives, > .booking-review)),
+    :has(> .cw-workspace .cw-queue .cw-count):not(:has(.cw-registration, .op-detail, .queue-selected)),
+    :has(> .cw-admission .cw-count):not(:has(.cw-confirm-admission, .cw-admission > :is(.notice,.warn))),
+    :has(> .admin-console[data-panel="report"]):not(:has(.admin-review, .cw-report[open])),
+    :has(> .admin-console .admin-content > .admin-state > button):not(:has(.admin-editor, .admin-review, .cw-report[open]))
+  ):not(:has(> :is(.notice,.warn))) { margin-block:auto; }
+}
+
+/* 手机只在屏高够用的轻页面略下移，保留表单和需连续操作的列表首屏。 */
+@media screen and (min-width:360px) and (max-width:680px) and (min-height:820px) {
+  #app > main.shell:where(
+    :has(> .portal-guide),
+    :has(> .records-workspace):not(:has(.record-card)),
+    :has(> .account-workspace):not(:has(.account-people[open], .account-subscriptions[open]))
+  ):not(:has(> :is(.notice,.warn))) { padding-block-start:12px; }
+}

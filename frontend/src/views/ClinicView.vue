@@ -11,11 +11,14 @@ import {
   read,
   save,
   clear,
-  fmt,
   money,
   day,
 } from "../api/http";
 import Explore from "./Explore.vue";
+import SemanticPanel from "./SemanticPanel.vue";
+import { displayDate, displayVisitTime } from "../clinic-display";
+import PatientHeader from "./PatientHeader.vue";
+import PatientHome from "./PatientHome.vue";
 import AccountCenter from "./AccountCenter.vue";
 import TransferDesk from "./TransferDesk.vue";
 import OutpatientDesk from "./OutpatientDesk.vue";
@@ -38,6 +41,7 @@ const route = useRoute(),
   selected = ref(read("draft")),
   departmentSelect = ref(null),
   loginOpen = ref(false),
+  semanticExpanded = ref(false),
   confirmCancel = ref(false);
 const credentials = reactive({ account: "demo01", password: "" }),
   filters = reactive(
@@ -101,10 +105,72 @@ const nav = computed(() =>
 function tab() {
   return route.params.tab || "";
 }
+// 患者首页只是导航层：点选入口不会提交预约，也不会向模型发送任何就诊资料。
+const patientMember = computed(() => auth.user?.role === "PATIENT");
+const patientLanding = computed(() => patientMember.value && ["", "guide"].includes(tab()));
+const showBooking = computed(() => !clinical.value && (patientMember.value ? tab() === "booking" : !tab()));
+const patientSection = computed(() => tab() === "account" ? "people" : tab());
+const operatorLabels = {
+  CASHIER: "挂号收费", DOCTOR: "门诊接诊", EXAM: "检查执行", LAB: "检验执行",
+  PROCEDURE: "处置执行", PHARMACY: "药房发药", ADMISSION: "入院登记", STAFF: "门诊配置",
+};
+const operatorTitle = computed(() => operatorLabels[auth.user?.role] || "");
+const employeeView = computed(() => clinical.value || (auth.user?.role === "STAFF" && tab() === "admin"));
+const pageTitle = computed(() => ({records:"预约记录",account:"个人工作台"}[tab()] || "门诊服务"));
+const pageLead = computed(() => tab() === "records" ? "查看预约、报到指引和可办理的操作。" : tab() === "account" ? "管理就诊人、代办授权、消息和候补。" : "");
+function focusStage(id) {
+  return nextTick(() => {
+    const el = document.getElementById(id);
+    el?.focus({preventScroll:true});
+    el?.scrollIntoView({block:"nearest"});
+  });
+}
+function openLogin() {
+  loginOpen.value = true;
+  focusStage("login-account");
+}
+async function navigatePatient(to) {
+  detail.value = null;
+  confirmCancel.value = false;
+  const target = to === "ai" ? { path: "/booking", query: { panel: "ai" } } :
+    to === "people" ? { path: "/account", query: { panel: "people" } } : { path: "/" + to };
+  await router.push(target);
+  await nextTick();
+  if (to === "ai") return revealSemantic();
+  if (to === "people") {
+    const d = document.getElementById("manage-people");
+    if (d instanceof HTMLDetailsElement) {
+      d.open = true;
+      d.scrollIntoView({block: "start"});
+      d.querySelector("summary")?.focus({preventScroll:true});
+      return;
+    }
+  }
+  window.scrollTo({top: 0, behavior: "instant"});
+  document.querySelector("main h1")?.focus({preventScroll: true});
+}
 function go(t) {
   detail.value = null;
   confirmCancel.value = false;
   router.push("/" + t);
+}
+// 视觉层快捷入口：展开原有 AI 区块，不提交数据或改变当前科室。
+function revealSemantic(toggle = false) {
+  const panel = document.querySelector("[data-testid='ai-triage']");
+  if (!(panel instanceof HTMLDetailsElement)) return;
+  panel.open = toggle ? !panel.open : true;
+  if (!panel.open) return;
+  panel.scrollIntoView({block:"nearest"});
+  panel.querySelector("input")?.focus({preventScroll:true});
+}
+function syncSemantic(e) {
+  semanticExpanded.value = e.currentTarget.open;
+  if (!semanticExpanded.value && document.activeElement === document.body)
+    document.getElementById("booking-semantic-entry")?.focus({preventScroll:true});
+}
+async function inspectAppointment(id) {
+  await opened(id);
+  await focusStage("arrival-card-title");
 }
 async function run(fn) {
   if (busy.value) return;
@@ -187,7 +253,8 @@ async function login() {
     save("draft", null);
     go("outpatient");
   } else if (data.role === "STAFF") go("admin");
-  notice.value = "已登录 " + data.name;
+  else if (data.role === "PATIENT" && !tab()) go(selected.value ? "booking" : "");
+  notice.value = data.role === "PATIENT" && !selected.value ? "" : "已登录 " + data.name;
 }
 async function logout() {
   try {
@@ -241,7 +308,8 @@ function select(s) {
   selected.value = s;
   save("draft", s);
   notice.value = "";
-  if (!auth.user) loginOpen.value = true;
+  if (!auth.user) openLogin();
+  else focusStage("booking-review-title");
 }
 // 按钮提交的是就诊人和时段。operation 管理重试键，成功后根据服务器返回的预约号重新加载详情。
 async function book() {
@@ -330,7 +398,7 @@ async function recordFromMessage(id) {
 // 通知不是号源凭证。点开时重查实时余号，被别人先约走便继续走满号/候补流程。
 async function slotFromMessage(id) {
   const s = await api("/slots/" + encodeURIComponent(id));
-  go("");
+  go(patientMember.value ? "booking" : "");
   filters.departmentId = s.departmentId;
   filters.from = s.day;
   filters.to = s.day;
@@ -359,19 +427,41 @@ watch(
   () => route.params.tab,
   () => {
     if (tab() === "records") run(appointments);
+    if (!showBooking.value) semanticExpanded.value = false;
   },
 );
+// 直接打开带标记的书签、刷新、浏览器前进/后退时，与点击首页入口行为一致。
+// 这里仅恢复面板的显示状态；只有点击“匹配演示标签”才会发送文本。
+watch(() => [route.fullPath, patientMember.value], async () => {
+  if (patientMember.value && tab() === "booking" && route.query.panel === "ai") {
+    await nextTick(); revealSemantic();
+  }
+}, { immediate: true, flush: "post" });
 onMounted(() => run(init));
 </script>
 <template>
-  <header>
+  <PatientHeader v-if="patientMember" :active="patientSection" :name="auth.user?.name" :busy="busy" @navigate="navigatePatient" @logout="run(logout)" />
+  <header v-else class="system-header" :class="{ 'operator-header': operatorTitle }">
     <div class="shell bar">
       <div class="brand">
-        <span class="brandmark">云</span>
-        <div><strong>云脑诊疗</strong><small>门诊预约服务台</small></div>
+        <span class="brandmark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 18h10.5a3.5 3.5 0 0 0 .5-7 5.6 5.6 0 0 0-10.8-1A4 4 0 0 0 7 18Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 11v5m-2.5-2.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+        <div><strong>云脑诊疗</strong><small>{{ operatorTitle ? "院内工作台" : "门诊服务" }}</small></div>
       </div>
+      <nav v-if="!clinical" :aria-label="operatorTitle ? '管理端导航' : '门诊服务导航'">
+        <button v-for="n in nav" :key="n[0]" :class="{ active: tab() === n[0] }" :aria-current="tab() === n[0] ? 'page' : undefined" @click="go(n[0])">{{ n[1] }}</button>
+      </nav>
       <div class="user">
-        <span v-if="auth.user">{{ auth.user.name }}</span
+        <details v-if="!auth.user && !loginOpen" class="desk-menu">
+          <summary>院内岗位演示入口</summary>
+          <div class="desk-popover">
+            <strong>选择工作岗位</strong>
+            <p>每次只以一个岗位登录；请使用本机演示口令。</p>
+            <div class="desk-grid">
+              <button v-for="[id, label] in desks" :key="id" class="ghost" @click="enterDesk(id)">{{ label }} · {{ id }}</button>
+            </div>
+          </div>
+        </details>
+        <span v-if="auth.user" class="account-name"><b>{{ auth.user.name }}</b><small v-if="operatorTitle">{{ operatorTitle }}</small></span
         ><button
           v-if="auth.user"
           class="ghost"
@@ -379,33 +469,21 @@ onMounted(() => run(init));
           @click="run(logout)"
         >
           退出</button
-        ><button v-else @click="loginOpen = true">登录演示账号</button>
+        ><button v-else id="demo-login-entry" class="ghost" @click="openLogin">登录演示账号</button>
       </div>
     </div>
   </header>
-  <main class="shell">
-    <div class="eyebrow">CLOUD CLINIC / 课程模拟</div>
-    <h1>{{ clinical ? "院内门诊工作台" : "门诊预约工作台" }}</h1>
-    <p class="lead">
-      {{
-        clinical
-          ? "按岗位接续同一次就诊，数据仅供实训模拟。"
-          : "先选合适的科室和到院时间，再核对信息。仅使用虚构资料，不提供诊断或真实支付。"
-      }}
-    </p>
-    <nav>
-      <button
-        v-for="n in nav"
-        :key="n[0]"
-        :class="{ active: tab() === n[0] }"
-        @click="go(n[0])"
-      >
-        {{ n[1] }}
-      </button>
-    </nav>
-    <div v-if="auth.user?.role === 'PATIENT'" class="who">
-      <b>实际就诊人</b
-      ><select
+  <main class="shell" :class="[clinical ? 'clinic-shell' : 'patient-shell', { 'portal-shell': patientLanding, 'booking-page': showBooking, 'employee-shell': employeeView }]">
+    <h1 v-if="clinical" class="sr-only" tabindex="-1">{{ operatorTitle }}工作台</h1>
+    <div v-if="!showBooking && !patientLanding && !employeeView" class="page-intro task-intro">
+      <div>
+        <h1 tabindex="-1">{{ pageTitle }}</h1>
+        <p v-if="pageLead" class="lead">{{ pageLead }}</p>
+      </div>
+    </div>
+    <div v-if="patientMember && !patientLanding && !showBooking" class="who patient-context">
+      <label for="detail-patient">实际就诊人</label>
+      <select id="detail-patient"
         v-model="auth.patient"
         :disabled="!!auth.pending"
         @change="run(changePatient)"
@@ -422,45 +500,22 @@ onMounted(() => run(init));
       <button @click="run(() => recover())">核实原操作</button>
       <button class="ghost" @click="run(() => recover(true))">原键重试</button>
     </section>
-    <details v-if="!auth.user && !loginOpen" class="panel">
-      <summary><b>院内岗位演示入口</b> · 门诊六岗及入院登记</summary>
-      <p>
-        先用患者账号预约。每次只以一个岗位登录；口令为启动时生成的本机演示口令。
-      </p>
-      <div class="fields">
-        <button
-          v-for="[id, label] in desks"
-          :key="id"
-          class="ghost"
-          @click="enterDesk(id)"
-        >
-          {{ label }} · {{ id }}
-        </button>
+    <section v-if="loginOpen" class="panel login-workspace" aria-labelledby="login-title">
+      <div class="login-copy">
+        <h2 id="login-title">登录演示账号</h2>
+        <p>患者本人 <b>demo01</b>，代办人 <b>demo02</b>，管理员 <b>staff</b>。口令由项目运行者在本机配置。</p>
+        <p class="login-mode">实训演示，不发生真实交易。</p>
       </div>
-    </details>
-    <section v-if="loginOpen" class="panel">
-      <h2>登录演示账号</h2>
-      <p>
-        本人 demo01、代办人 demo02、工作人员 staff。口令由项目运行者在本机配置。
-      </p>
       <form class="fields" @submit.prevent="run(login)">
-        <label
-          >账号<input
-            v-model="credentials.account"
-            required
-            autocomplete="username" /></label
-        ><label
-          >口令<input
-            v-model="credentials.password"
-            type="password"
-            autocomplete="current-password"
-            required /></label
-        ><button :disabled="busy">登录</button
-        ><button type="button" class="ghost" @click="loginOpen = false">
-          返回
-        </button>
+        <label for="login-account">账号<input id="login-account" v-model="credentials.account" required autocomplete="username" /></label>
+        <label for="login-password">口令<input id="login-password" v-model="credentials.password" type="password" autocomplete="current-password" required /></label>
+        <div class="form-actions">
+          <button :disabled="busy">登录</button>
+          <button type="button" class="ghost" @click="loginOpen = false; focusStage('demo-login-entry')">返回</button>
+        </div>
       </form>
     </section>
+    <PatientHome v-if="patientLanding" :guide="tab() === 'guide'" @navigate="navigatePatient" />
     <TransferDesk
       v-if="auth.user?.role === 'ADMISSION' && tab() === 'outpatient'"
       registrar
@@ -470,64 +525,78 @@ onMounted(() => run(init));
       v-else-if="clinical && tab() === 'outpatient'"
       :key="auth.user.accountId"
     />
-    <section v-if="!clinical && !tab()" class="panel">
-      <div class="section-head">
-        <span class="step">01</span>
+    <div v-if="showBooking" class="patient-bento booking-room">
+    <section class="panel slot-panel booking-block" aria-labelledby="slot-lookup-title">
+      <div class="booking-section-head">
         <div>
-          <h2>筛选号源</h2>
-          <p>日期以院区当地时间为准。</p>
+          <h1 id="slot-lookup-title" tabindex="-1">门诊预约</h1>
+          <p class="lead">选择科室、院区与日期，查看可预约时段。</p>
+        </div>
+        <div v-if="patientMember" class="booking-person">
+          <label for="booking-patient">实际就诊人</label>
+          <select id="booking-patient" v-model="auth.patient" :disabled="!!auth.pending" @change="run(changePatient)">
+            <option v-for="p in patients" :key="p.patientId" :value="p.patientId">{{ p.name }} · {{ p.self ? "本人" : "授权代办" }}</option>
+          </select>
         </div>
       </div>
-      <form class="fields" @submit.prevent="run(list)">
-        <label
-          >科室<select
-            aria-label="科室"
-            ref="departmentSelect"
-            v-model="filters.departmentId"
-          >
-            <option v-for="d in deps" :value="d.departmentId">
-              {{ d.name }}
-            </option>
-          </select></label
-        ><label
-          >起始日期<input type="date" v-model="filters.from" required /></label
-        ><label
-          >结束日期<input type="date" v-model="filters.to" required /></label
-        ><label
-          >院区<select v-model="filters.campusId">
-            <option value="">全部院区</option>
-            <option v-for="c in campuses" :value="c.campusId">
-              {{ c.name }}
-            </option>
-          </select></label
-        ><label
-          >医生<select v-model="filters.doctorId">
-            <option value="">全部医生</option>
-            <option v-for="d in docs" :value="d.doctorId">{{ d.name }}</option>
-          </select></label
-        ><label
-          >时段<select v-model="filters.period">
-            <option value="">全天</option>
-            <option value="AM">上午</option>
-            <option value="PM">下午</option>
-          </select></label
-        ><label
-          >费用上限（分）<input
-            type="number"
-            v-model="filters.feeMax"
-            min="0"
-            placeholder="不限" /></label
-        ><button :disabled="busy">查找号源</button>
+      <form class="fields slot-filters" @submit.prevent="run(list)">
+        <div class="booking-department">
+          <div class="booking-field-head">
+            <label for="booking-department">科室</label>
+            <button type="button" class="booking-ai-entry" id="booking-semantic-entry" aria-controls="booking-semantic"
+              :aria-expanded="semanticExpanded" @click="revealSemantic(true)">不确定挂哪科？<span class="sr-only"> AI 辅助选科</span></button>
+          </div>
+          <select id="booking-department" aria-label="科室" ref="departmentSelect" v-model="filters.departmentId">
+            <option v-for="d in deps" :key="d.departmentId" :value="d.departmentId">{{ d.name }}</option>
+          </select>
+        </div>
+        <label for="booking-campus">院区<select id="booking-campus" v-model="filters.campusId">
+          <option value="">全部院区</option>
+          <option v-for="c in campuses" :key="c.campusId" :value="c.campusId">{{ c.name }}</option>
+        </select></label>
+        <label class="booking-date" for="booking-from">
+          起始日期<span class="native-date">
+            <input id="booking-from" type="date" lang="zh-CN" v-model="filters.from" required />
+            <span v-if="displayDate(filters.from)" class="native-date-display" aria-hidden="true">{{ displayDate(filters.from, true) }}</span>
+          </span>
+        </label>
+        <label class="booking-date" for="booking-to">
+          结束日期<span class="native-date">
+            <input id="booking-to" type="date" lang="zh-CN" v-model="filters.to" required />
+            <span v-if="displayDate(filters.to)" class="native-date-display" aria-hidden="true">{{ displayDate(filters.to, true) }}</span>
+          </span>
+        </label>
+        <details class="extra-filters">
+          <summary>更多筛选 <small>医生、时段、费用</small></summary>
+          <div class="extra-fields">
+            <label>医生<select v-model="filters.doctorId"><option value="">全部医生</option><option v-for="d in docs" :value="d.doctorId">{{ d.name }}</option></select></label>
+            <label>时段<select v-model="filters.period"><option value="">全天</option><option value="AM">上午</option><option value="PM">下午</option></select></label>
+            <label>费用上限（分）<input type="number" v-model="filters.feeMax" min="0" placeholder="不限" /></label>
+          </div>
+        </details>
+        <button :disabled="busy">查找号源</button>
       </form>
-      <div class="cards">
-        <article v-for="s in slots" :key="s.slotId" class="card">
-          <div class="meta">{{ s.campusName }} · {{ s.departmentName }}</div>
-          <h3>{{ s.doctorName }}</h3>
-          <b>{{ fmt(s.startsAt) }}</b>
-          <p>
-            {{ money(s.fee) }} ·
-            {{ s.remaining ? "剩余 " + s.remaining + " 个名额" : "已满" }}
-          </p>
+      <SemanticPanel id="booking-semantic" class="booking-semantic"
+        :lookup-pending="busy" @toggle="syncSemantic" @choose="chooseSemanticDepartment"
+        @manual="departmentSelect?.focus()"
+      />
+      <div class="slot-results">
+      <div class="slot-heading">
+        <h2>可查时段 <span class="result-count">{{ slots.length }}</span></h2>
+        <p>北京时间 · 余号实时变动</p>
+      </div>
+      <div v-if="slots.length" class="slot-col-head" aria-hidden="true"><span>出诊医生</span><span>院区</span><span>就诊时间</span><span>余号</span><span>挂号费 / 操作</span></div>
+      <div class="cards slot-cards">
+        <article v-for="s in slots" :key="s.slotId" class="card slot-card" :class="{ 'slot-full': !s.remaining }">
+          <div class="slot-card-top">
+            <div class="slot-provider"><h3>{{ s.doctorName }}</h3><div class="meta">{{ s.departmentName }}</div></div>
+          </div>
+          <div class="slot-visit">
+            <span class="slot-campus"><span class="sr-only">就诊院区：</span>{{ s.campusName }}</span>
+            <div class="slot-time"><time :datetime="s.startsAt">{{ displayVisitTime(s.startsAt) }}</time></div>
+          </div>
+          <b class="slot-status" :class="{ 'slot-status-full': !s.remaining }">{{ s.remaining ? "剩余 " + s.remaining + " 个" : "已满" }}</b>
+          <div class="slot-card-foot"><strong>{{ money(s.fee) }}</strong>
           <button
             v-if="s.remaining"
             :disabled="busy || !!auth.pending"
@@ -535,126 +604,95 @@ onMounted(() => run(init));
           >
             选择时段</button
           ><button v-else class="ghost" @click="showFull(s)">备选与候补</button>
+          </div>
         </article>
-        <p v-if="!slots.length">这些条件下暂无可显示的排班。</p>
+        <p v-if="!slots.length" class="slot-empty">这些条件下暂无可显示的排班。</p>
+      </div>
       </div>
     </section>
+    <aside class="booking-support-strip" aria-label="预约辅助">
     <Explore
-      v-if="!clinical && !tab()"
       :filters="filters"
       :deps="deps"
       :docs="docs"
       :slots="slots"
       :full="full"
-      :lookup-pending="busy"
       @department="
         (v) => {
           filters.departmentId = v;
           notice = '已选科室，返回上方查看相应号源。';
         }
       "
-      @ai-manual="departmentSelect?.focus()"
-      @ai-choose="chooseSemanticDepartment"
       @select="select"
-      @login="loginOpen = true"
+      @login="openLogin"
     />
-    <section v-if="!clinical && !tab() && selected" class="panel">
-      <h2>预约前核对</h2>
-      <p>
-        实际就诊人：{{
-          patients.find((x) => x.patientId === auth.patient)?.name || "请先登录"
-        }}
-      </p>
-      <p>
-        {{ selected.campusName }} · {{ selected.departmentName }} ·
-        {{ selected.doctorName }} · {{ fmt(selected.startsAt) }} ·
-        {{ money(selected.fee) }}
-      </p>
-      <p>报到指引：{{ selected.guide }}</p>
-      <p>
-        退号截止：{{ fmt(selected.cancelCutoff) }}；改约截止：{{
-          fmt(selected.rescheduleCutoff)
-        }}
-      </p>
-      <button
-        :disabled="busy || !auth.patient || !!auth.pending"
-        @click="run(book)"
-      >
-        确认预约
-      </button>
-      <button
-        class="ghost"
-        @click="
-          selected = null;
-          save('draft', null);
-        "
-      >
-        返回筛选
-      </button>
-    </section>
-    <section v-if="!clinical && tab() === 'records'" class="panel">
-      <h2>我的预约</h2>
-      <p v-if="!records.length">暂无记录；请检查已登录账号和就诊人。</p>
-      <div v-for="a in records" :key="a.appointmentId" class="row">
-        <span
-          ><b>{{ label[a.status] || a.status }}</b
-          ><small>{{ a.appointmentId }}</small></span
-        ><button class="ghost" @click="run(() => opened(a.appointmentId))">
-          查看报到卡
-        </button>
+    <article v-if="auth.user?.role !== 'STAFF'" class="tile my-record-card">
+      <button class="ghost rail-link" @click="go('records')">查看我的预约 <span aria-hidden="true">→</span></button>
+    </article>
+    </aside>
+    </div>
+    <section v-if="showBooking && selected" class="panel booking-review" aria-labelledby="booking-review-title">
+      <div class="flow-head"><div><h2 id="booking-review-title" tabindex="-1">预约前核对</h2>
+        <p>确认下列信息后，再提交这笔预约。</p></div></div>
+      <dl class="visit-facts">
+        <div><dt>实际就诊人</dt><dd>{{ patients.find((x) => x.patientId === auth.patient)?.name || "请先登录" }}</dd></div>
+        <div><dt>院区</dt><dd>{{ selected.campusName }}</dd></div>
+        <div><dt>医生 / 科室</dt><dd>{{ selected.doctorName }} · {{ selected.departmentName }}</dd></div>
+        <div><dt>就诊时间（北京时间）</dt><dd><time :datetime="selected.startsAt">{{ displayVisitTime(selected.startsAt) }}</time></dd></div>
+        <div><dt>挂号费</dt><dd>{{ money(selected.fee) }}</dd></div>
+      </dl>
+      <p class="arrival-guide"><strong>报到指引</strong> {{ selected.guide }}</p>
+      <p class="cutoff-line">退号截止：{{ displayVisitTime(selected.cancelCutoff) }}；改约截止：{{ displayVisitTime(selected.rescheduleCutoff) }}</p>
+      <div class="form-actions">
+        <button :disabled="busy || !auth.patient || !!auth.pending" @click="run(book)">确认预约</button>
+        <button class="ghost" @click="selected = null; save('draft', null); focusStage('slot-lookup-title')">返回筛选</button>
       </div>
-      <div v-if="detail" class="sub">
-        <h3>报到卡 · {{ label[detail.status] }}</h3>
-        <p>
-          {{ detail.slot.campusName }} · {{ detail.slot.doctorName }} ·
-          {{ fmt(detail.slot.startsAt) }}
-        </p>
-        <p>{{ detail.guide }}</p>
-        <p>
-          到院核对：预约编号 <b class="op-code">{{ detail.appointmentId }}</b> ·
-          就诊人编号 <b>{{ detail.patientId }}</b>
-        </p>
-        <p v-if="detail.checkedIn" class="notice">
-          已到院登记，不再开放线上退号或改约。
-        </p>
-        <p>
-          退号截止 {{ fmt(detail.cancelCutoff) }} / 改约截止
-          {{ fmt(detail.rescheduleCutoff) }}
-        </p>
-        <button
-          v-if="
-            detail.status === 'ACTIVE' && !detail.checkedIn && !confirmCancel
-          "
-          class="danger"
-          @click="confirmCancel = true"
-        >
-          退号
-        </button>
-        <div v-if="confirmCancel">
-          <p>退号会释放当前名额，不能撤销。</p>
-          <button :disabled="busy || !!auth.pending" @click="run(cancel)">
-            确认退号
-          </button>
-          <button class="ghost" @click="confirmCancel = false">保留预约</button>
+    </section>
+    <div v-if="!clinical && tab() === 'records'" class="records-workspace">
+      <section class="panel records-list" aria-labelledby="records-list-title">
+        <div class="flow-head"><div><h2 id="records-list-title">预约列表</h2><p>按当前实际就诊人查看。</p></div></div>
+        <p v-if="!records.length" class="empty-state">{{ auth.user ? "当前就诊人暂无预约。" : "请先登录，再查看预约记录。" }}</p>
+        <div v-for="a in records" :key="a.appointmentId" class="record-row" :class="{'is-selected': detail?.appointmentId === a.appointmentId}">
+          <span><b class="record-id">{{ a.appointmentId }}</b><small>{{ label[a.status] || a.status }}</small></span>
+          <button class="ghost" :aria-current="detail?.appointmentId === a.appointmentId ? 'true' : undefined"
+            @click="run(() => inspectAppointment(a.appointmentId))">查看报到卡</button>
         </div>
-        <HoldPanel
-          v-if="detail.status === 'ACTIVE' && !detail.checkedIn"
-          :key="detail.appointmentId"
-          :detail="detail"
-          :deps="deps"
-          @changed="
-            (id) =>
-              run(async () => {
-                await opened(id);
-                await appointments();
-                await list();
-              })
-          "
-        />
-      </div>
-    </section>
+      </section>
+      <section v-if="detail" class="panel record-card" aria-labelledby="arrival-card-title">
+        <div class="flow-head"><div><h2 id="arrival-card-title" tabindex="-1">报到卡</h2><p>到院时核对预约编号与实际就诊人。</p></div>
+          <span class="record-state" :class="{'is-active':detail.status === 'ACTIVE'}">{{ label[detail.status] || detail.status }}</span>
+        </div>
+        <dl class="visit-facts">
+          <div><dt>院区</dt><dd>{{ detail.slot.campusName }}</dd></div>
+          <div><dt>出诊医生</dt><dd>{{ detail.slot.doctorName }}</dd></div>
+          <div><dt>就诊时间（北京时间）</dt><dd><time :datetime="detail.slot.startsAt">{{ displayVisitTime(detail.slot.startsAt) }}</time></dd></div>
+          <div><dt>就诊人编号</dt><dd class="op-code">{{ detail.patientId }}</dd></div>
+          <div><dt>预约编号</dt><dd class="op-code">{{ detail.appointmentId }}</dd></div>
+        </dl>
+        <p class="arrival-guide"><strong>报到指引</strong> {{ detail.guide }}</p>
+        <p v-if="detail.checkedIn" class="notice">已到院登记，不再开放线上退号或改约。</p>
+        <p class="cutoff-line">退号截止：{{ displayVisitTime(detail.cancelCutoff) }}；改约截止：{{ displayVisitTime(detail.rescheduleCutoff) }}</p>
+        <div v-if="detail.status === 'ACTIVE' && !detail.checkedIn" class="record-actions">
+          <button v-if="!confirmCancel" class="danger" @click="confirmCancel = true">退号</button>
+          <div v-if="confirmCancel" class="warn cancel-confirm">
+            <p>退号会释放当前名额，不能撤销。</p>
+            <div class="form-actions">
+              <button :disabled="busy || !!auth.pending" @click="run(cancel)">确认退号</button>
+              <button class="ghost" @click="confirmCancel = false">保留预约</button>
+            </div>
+          </div>
+          <HoldPanel :key="detail.appointmentId" :detail="detail" :deps="deps"
+            @changed="(id) => run(async () => { await opened(id); await appointments(); await list(); })"
+          />
+        </div>
+      </section>
+      <section v-else-if="records.length" class="panel record-idle" aria-label="报到卡">
+        <h2>报到卡</h2><p>从预约列表选一条记录，查看就诊地点和办理选项。</p>
+      </section>
+    </div>
     <AccountCenter
       v-if="!clinical && tab() === 'account'"
+      :show-people="route.query.panel === 'people'"
       @favorites="run(favorites)"
       @record="(id) => run(() => recordFromMessage(id))"
       @slot="(id) => run(() => slotFromMessage(id))"
@@ -662,7 +700,6 @@ onMounted(() => run(init));
       v-if="auth.user?.role === 'STAFF' && tab() === 'admin'"
       :campuses="campuses"
     />
-    <footer>单院多院区 · 实训模拟系统 · 不发生真实交易</footer>
   </main>
 </template>
 

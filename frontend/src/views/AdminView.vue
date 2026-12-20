@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted, watch } from "vue";
+import { ref, reactive, onMounted, watch, computed, nextTick } from "vue";
 import ClinicalReport from "./ClinicalReport.vue";
 import { api, auth, day } from "../api/http";
 const p = defineProps(["campuses"]);
@@ -146,257 +146,418 @@ async function bootstrap() {
     ready.value = true;
   });
 }
+// 这些状态只切换配置台的阅读视图；不会触发后台变更。预览和提交仍使用上方原有快照流程。
+const currentSection = ref("dept");
+const sections = [
+  { id: "dept", label: "科室与院区", hint: "科室状态与默认报到指引" },
+  { id: "doctor", label: "医生资料", hint: "所属科室与接诊范围" },
+  { id: "rule", label: "导诊规则", hint: "规则草稿、版本与发布" },
+  { id: "publish", label: "发布排班", hint: "新增门诊时段" },
+  { id: "adjust", label: "调整排班", hint: "已发布时段的号源与限制" },
+  { id: "report", label: "核对与审计", hint: "挂号费核对与岗位操作记录" }
+];
+const current = computed(() => sections.find(x => x.id === currentSection.value));
+const reviewRegion = ref(null), reportRegion = ref(null);
+const campusLabel = id => (p.campuses || []).find(c => c.campusId === id)?.name || id || "未指定";
+const doctorLabel = id => cat.value.doctors.find(d => d.doctorId === id)?.name || id;
+// 这些都是已加载目录的只读提示。可编辑字段与写入请求仍由原来的表单提交处理。
+const departmentLabel = id => cat.value.departments.find(d => d.departmentId === id)?.name || id;
+const deptReference = computed(() => cat.value.departments.find(x => x.departmentId === dep.id));
+const selectedSchedule = computed(() => cat.value.schedules.find(x => x.slotId === change.key));
+// 日历字段仍然提交 YYYY-MM-DD；只为读数增加中文星期，避免原生控件受设备地区格式影响。
+const dateReader = new Intl.DateTimeFormat("zh-CN", { year:"numeric", month:"long", day:"numeric", weekday:"short", timeZone:"UTC" });
+function displayDay(s) {
+  const raw = String(s || "").slice(0,10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const value = new Date(raw + "T00:00:00Z");
+  return Number.isNaN(+value) ? raw : dateReader.format(value);
+}
+const displayStatus = s => ({ACTIVE:"启用", INACTIVE:"停用", DRAFT:"草稿", PUBLISHED:"已发布", ARCHIVED:"已归档", OPEN:"开放新约", CLOSED:"停止新约"})[s] || s;
+const objectLabel = path => path.includes("/departments/") ? "科室资料" : path.includes("/doctors/") ? "医生资料" : path.includes("/rules/") ? "发布规则" : path.endsWith("/rules") ? "规则草稿" : path === "/admin/schedules" ? "新排班" : "排班调整";
+const fieldNames = {id:"编号", name:"名称", campusId:"院区", departmentId:"科室编号", doctorId:"医生", scope:"接诊范围", limits:"接诊限制", guide:"报到指引", guideOverride:"覆盖指引", status:"状态", version:"核对版本", ruleId:"规则编号", tags:"导诊标签", reason:"匹配理由", date:"排班日期", cancelCutoff:"退号截止", rescheduleCutoff:"改约截止", slotId:"时段编号", capacity:"号源容量", startsAt:"开始时间", endsAt:"结束时间", fee:"挂号费"};
+// 展示层从冻结的 pending.body 读数据，模板不会拿可继续编辑的表单冒充待写入内容。
+function pretty(k, v) {
+  if (v == null || v === "") return k === "guideOverride" ? "继承院区科室默认指引" : "未填写";
+  if (k === "campusId") return campusLabel(v);
+  if (k === "doctorId") return doctorLabel(v);
+  if (k === "status") return displayStatus(v);
+  if (k === "date") return displayDay(v);
+  if (k === "fee") return "¥" + (Number(v) / 100).toFixed(2);
+  if (Array.isArray(v)) return v.join("、");
+  if (["cancelCutoff","rescheduleCutoff","startsAt","endsAt"].includes(k)) return String(v).replace("T", " ").replace(":00+08:00", "") + "（北京时间）";
+  return String(v);
+}
+const reviewRows = computed(() => {
+  if (!pending.value) return [];
+  return Object.entries(pending.value.body).flatMap(([k,v]) => k === "slots"
+    ? v.flatMap((slot,i) => Object.entries(slot).map(([a,b]) => [k+i+a, "时段 " + (i+1) + " · " + (fieldNames[a] || a), pretty(a,b)]))
+    : [[k, fieldNames[k] || k, pretty(k,v)]]);
+});
+const reviewSubject = computed(() => {
+  const snapshot = pending.value;
+  if (!snapshot) return "";
+  const { path, body } = snapshot;
+  if (path.includes("/departments/")) return [body.name, campusLabel(body.campusId)].filter(Boolean).join(" · ");
+  if (path.includes("/doctors/")) return [body.name, departmentLabel(body.departmentId)].filter(Boolean).join(" · ");
+  if (path.endsWith("/publish")) return [path.split("/").at(-2), "版本 v" + body.version].join(" · ");
+  if (path.endsWith("/rules")) return departmentLabel(body.departmentId);
+  if (path === "/admin/schedules") return [doctorLabel(body.doctorId), campusLabel(body.campusId), displayDay(body.date)].filter(Boolean).join(" · ");
+  const id = path.split("/").at(-1);
+  const row = cat.value.schedules.find(x => x.scheduleId === id && (!body.slotId || x.slotId === body.slotId));
+  return row ? [doctorLabel(row.doctorId), campusLabel(row.campusId), displayDay(row.day), id].filter(Boolean).join(" · ") : id;
+});
+watch(pending, async v => { if (v) { await nextTick(); reviewRegion.value?.focus(); } });
+watch(currentSection, async id => {
+  if (id === "report") { await nextTick(); const d = reportRegion.value?.querySelector("details"); if (d) d.open = true; }
+});
 onMounted(bootstrap);
 </script>
 <template>
-  <section class="panel">
-    <div class="section-head">
-      <span class="step">M</span>
+  <section class="admin-console" :data-panel="currentSection" aria-labelledby="admin-title">
+    <div class="admin-titlebar">
       <div>
-        <h2>门诊配置台</h2>
-        <p>工作人员维护资料与号源，不能替患者确认改约。</p>
+        <h1 id="admin-title">门诊配置台</h1>
+        <p>维护接诊资料、排班和导诊规则。</p>
       </div>
     </div>
-    <p v-if="auth.user?.role !== 'STAFF'">请使用工作人员演示账号登录。</p>
-    <p v-else-if="!ready">
-      正在读取当前配置，完成后即可编辑。
-      <button v-if="!busy" class="ghost" @click="bootstrap">重新读取</button>
+    <p v-if="auth.user?.role !== 'STAFF'" class="admin-state" role="status">
+      请使用工作人员演示账号登录。
     </p>
-    <template v-else
-      ><details open>
-        <summary>科室、院区与默认报到指引</summary>
-        <p>科室启停适用于所有院区；报到指引只影响选中的院区与科室。</p>
-        <div class="chips">
-          <button
-            class="ghost"
-            v-for="x in cat.departments"
-            @click="fillDep(x)"
-          >
-            {{ x.name }} · {{ x.campusId }} ·
-            {{ x.status === "ACTIVE" ? "启用" : "停用" }}
-          </button>
+    <div v-else class="admin-work">
+      <aside class="admin-index" aria-label="配置台工作目录">
+        <div class="admin-index-desktop">
+          <h2>工作目录</h2>
+          <template v-for="(item, i) in sections" :key="item.id">
+            <span v-if="i === 0 || i === 3 || i === 5" class="admin-group">
+              {{ i === 0 ? "基础配置" : i === 3 ? "号源管理" : "运营核对" }}
+            </span>
+            <button
+              type="button"
+              :aria-pressed="currentSection === item.id"
+              :class="{ chosen: currentSection === item.id }"
+              @click="currentSection = item.id"
+            >
+              {{ item.label }}<span aria-hidden="true">›</span>
+            </button>
+          </template>
         </div>
-        <form
-          class="fields"
-          @submit.prevent="
-            preview(
-              '/admin/departments/' + encodeURIComponent(dep.id),
-              'PUT',
-              dep,
-              dep.name + ' / ' + dep.campusId + ' / ' + dep.status,
-            )
-          "
+        <label class="admin-index-mobile">
+          工作目录
+          <select v-model="currentSection" aria-label="工作目录">
+            <option v-for="item in sections" :key="item.id" :value="item.id">{{ item.label }}</option>
+          </select>
+        </label>
+      </aside>
+
+      <div class="admin-content">
+        <p v-if="note" role="status" class="admin-state" :class="{ 'sr-only': pending && note === '请核对预览，确认后才会写入。' }">{{ note }}</p>
+        <section
+          v-if="pending"
+          ref="reviewRegion"
+          class="admin-review"
+          aria-labelledby="admin-review-title"
+          tabindex="-1"
         >
-          <label>科室编号<input required v-model="dep.id" /></label
-          ><label>科室名<input required v-model="dep.name" /></label
-          ><label
-            >院区<select v-model="dep.campusId">
-              <option v-for="c in campuses" :value="c.campusId">
-                {{ c.name }}
-              </option>
-            </select></label
-          ><label>接诊范围<input v-model="dep.scope" /></label
-          ><label>接诊限制<input v-model="dep.limits" /></label
-          ><label class="wide"
-            >默认指引<input
-              required
-              v-model="dep.guide"
-              placeholder="报到地点｜提前几分钟｜咨询渠道" /></label
-          ><label
-            >状态<select v-model="dep.status">
-              <option value="ACTIVE">启用</option>
-              <option value="INACTIVE">停用</option>
-            </select></label
-          ><button>预览科室变更</button>
-        </form>
-      </details>
-      <details>
-        <summary>维护医生资料</summary>
-        <div class="chips">
-          <button
-            class="ghost"
-            v-for="x in cat.doctors"
-            @click="
-              Object.assign(dr, {
-                id: x.doctorId,
-                name: x.name,
-                scope: x.scope,
-                departmentId: x.departmentId,
-              })
-            "
-          >
-            {{ x.name }}
-          </button>
+          <div class="admin-review-title">
+            <div>
+              <p class="admin-overline">复核并确认</p>
+              <h2 id="admin-review-title">核对{{ objectLabel(pending.path) }}</h2>
+            </div>
+            <span class="admin-status">待确认</span>
+          </div>
+          <p v-if="reviewSubject" class="admin-review-subject">{{ reviewSubject }}</p>
+          <p v-if="pending.path.includes('/rules/') && pending.path.endsWith('/publish')">{{ pending.summary }}</p>
+          <dl class="admin-definition">
+            <div v-for="row in reviewRows" :key="row[0]"><dt>{{ row[1] }}</dt><dd>{{ row[2] }}</dd></div>
+          </dl>
+          <details class="admin-payload">
+            <summary>查看提交字段</summary><pre>{{ JSON.stringify(pending.body, null, 2) }}</pre>
+          </details>
+          <div class="admin-actions">
+            <button class="ghost" @click="pending = null; note = '已放弃本次预览，未保存。'">放弃修改</button>
+            <button class="admin-primary" :disabled="busy" @click="run(commit)">确认保存变更</button>
+          </div>
+        </section>
+
+        <div v-if="currentSection !== 'report' && !ready" class="admin-state" role="status">
+          <p>{{ busy ? "正在读取当前配置…" : "配置资料尚未载入。" }}</p>
+          <button v-if="!busy" class="ghost" @click="bootstrap">重新读取</button>
         </div>
-        <form
-          class="fields"
-          @submit.prevent="
-            preview(
-              '/admin/doctors/' + encodeURIComponent(dr.id),
-              'PUT',
-              dr,
-              dr.name + ' / ' + dr.scope,
-            )
-          "
+        <div
+          v-else-if="currentSection !== 'report'"
+          :id="'admin-pane-' + currentSection"
+          class="admin-card"
+          :class="{ 'review-active': !!pending }"
         >
-          <label>医生编号<input required v-model="dr.id" /></label
-          ><label>科室编号<input required v-model="dr.departmentId" /></label
-          ><label>医生名<input required v-model="dr.name" /></label
-          ><label>接诊范围<input required v-model="dr.scope" /></label
-          ><button>预览医生变更</button>
-        </form>
-      </details>
-      <details>
-        <summary>规则草稿与发布</summary>
-        <p>只有已发布版本参与前台匹配。标签和同义词可并列填写。</p>
-        <form
-          class="fields"
-          @submit.prevent="
-            preview(
-              '/admin/rules',
-              'POST',
-              {
-                ...(rule.ruleId ? { ruleId: rule.ruleId } : {}),
-                departmentId: rule.departmentId,
-                tags: rule.tags
-                  .split(/[,，、]/)
-                  .map((t) => t.trim())
-                  .filter(Boolean),
-                reason: rule.reason,
-              },
-              '保存导诊规则草稿',
-            )
-          "
-        >
-          <label>科室编号<input required v-model="rule.departmentId" /></label
-          ><label
-            >现有规则编号（可空）<input
-              v-model="rule.ruleId"
-              placeholder="留空为新建" /></label
-          ><label
-            >标签与同义词<input
-              required
-              v-model="rule.tags"
-              placeholder="用逗号分隔" /></label
-          ><label>匹配理由<input required v-model="rule.reason" /></label
-          ><button>预览草稿</button>
-        </form>
-        <div v-for="r in rules" class="row">
-          <span
-            >{{ r.tags }} / {{ r.status
-            }}<small>{{ r.ruleId }} · v{{ r.version }}</small></span
-          ><button
-            v-if="r.status === 'DRAFT'"
-            @click="
-              preview(
-                '/admin/rules/' + r.ruleId + '/publish',
-                'POST',
-                { version: r.version },
-                '发布 ' + r.tags,
-              )
-            "
-          >
-            预览发布
-          </button>
+          <div class="admin-card-title"><h2>{{ current.label }}</h2><span>{{ current.hint }}</span></div>
+
+          <section v-if="currentSection === 'dept'" class="admin-task">
+            <div class="admin-object">
+              <div class="admin-object-head">
+                <div>
+                  <h3>选择科室与院区</h3>
+                  <p class="admin-caption">选择已有配置带入表单，也可填写新科室编号。</p>
+                </div>
+                <div class="admin-current">
+                  <span>正在编辑</span>
+                  <strong>{{ dep.name || dep.id || "未填写科室" }} <span aria-hidden="true">·</span> {{ campusLabel(dep.campusId) }}</strong>
+                  <span v-if="deptReference" class="admin-object-extra">当前科室：{{ displayStatus(deptReference.status) }}</span>
+                </div>
+              </div>
+              <div v-if="cat.departments.length" class="admin-picker" aria-label="已配置的科室与院区">
+                <button
+                  v-for="x in cat.departments"
+                  :key="x.departmentId + ':' + x.campusId"
+                  class="ghost"
+                  type="button"
+                  :class="{ chosen: dep.id === x.departmentId && dep.campusId === (x.campusId || 'east') }"
+                  :aria-pressed="dep.id === x.departmentId && dep.campusId === (x.campusId || 'east')"
+                  @click="fillDep(x)"
+                >
+                  {{ x.name }} · {{ campusLabel(x.campusId) }}<small>{{ displayStatus(x.status) }}</small>
+                </button>
+              </div>
+              <p v-else class="admin-empty">尚无科室配置，可在下方填写。</p>
+            </div>
+            <form
+              class="admin-editor"
+              @submit.prevent="
+                preview('/admin/departments/' + encodeURIComponent(dep.id), 'PUT', dep, dep.name + ' / ' + dep.campusId + ' / ' + dep.status)
+              "
+            >
+              <fieldset class="admin-fieldset">
+                <legend>科室基本信息</legend>
+                <p id="admin-dep-status-help" class="admin-caption">科室启停适用于所有院区。</p>
+                <div class="fields admin-fields">
+                  <label>科室编号<input required v-model="dep.id" /></label>
+                  <label>科室名<input required v-model="dep.name" /></label>
+                  <label>
+                    状态
+                    <select v-model="dep.status" aria-label="状态" aria-describedby="admin-dep-status-help">
+                      <option value="ACTIVE">启用</option>
+                      <option value="INACTIVE">停用</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset class="admin-fieldset">
+                <legend>院区报到指引</legend>
+                <p id="admin-dep-guide-help" class="admin-caption">仅更新选定院区的报到信息，不影响其他院区。</p>
+                <div class="fields admin-fields admin-fields-location">
+                  <label>
+                    院区
+                    <select v-model="dep.campusId" aria-label="院区">
+                      <option v-for="c in campuses" :key="c.campusId" :value="c.campusId">{{ c.name }}</option>
+                    </select>
+                  </label>
+                  <label class="wide">
+                    默认指引
+                    <input required v-model="dep.guide" aria-describedby="admin-dep-guide-help" placeholder="报到地点｜提前几分钟｜咨询渠道" />
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset class="admin-fieldset">
+                <legend>接诊范围与限制</legend>
+                <div class="fields admin-fields admin-fields-pair">
+                  <label>接诊范围<input v-model="dep.scope" /></label>
+                  <label>接诊限制<input v-model="dep.limits" /></label>
+                </div>
+              </fieldset>
+              <div class="admin-editor-actions"><span>先预览，再确认保存。</span><button class="admin-preview">预览科室变更</button></div>
+            </form>
+          </section>
+
+          <section v-if="currentSection === 'doctor'" class="admin-task">
+            <div class="admin-object">
+              <div class="admin-object-head">
+                <div>
+                  <h3>选择医生</h3>
+                  <p class="admin-caption">选择已有医生带入资料，或填写新医生编号。</p>
+                </div>
+                <div class="admin-current">
+                  <span>正在编辑</span><strong>{{ dr.name || dr.id || "未选择医生" }}</strong>
+                  <span v-if="dr.id" class="admin-object-extra">{{ departmentLabel(dr.departmentId) }}</span>
+                </div>
+              </div>
+              <div v-if="cat.doctors.length" class="admin-picker" aria-label="已有医生">
+                <button
+                  v-for="x in cat.doctors"
+                  :key="x.doctorId"
+                  class="ghost"
+                  type="button"
+                  :class="{ chosen: dr.id === x.doctorId }"
+                  :aria-pressed="dr.id === x.doctorId"
+                  @click="Object.assign(dr, { id: x.doctorId, name: x.name, scope: x.scope, departmentId: x.departmentId })"
+                >{{ x.name }}</button>
+              </div>
+            </div>
+            <form
+              class="admin-editor"
+              @submit.prevent="preview('/admin/doctors/' + encodeURIComponent(dr.id), 'PUT', dr, dr.name + ' / ' + dr.scope)"
+            >
+              <fieldset class="admin-fieldset">
+                <legend>医生基本信息</legend>
+                <div class="fields admin-fields">
+                  <label>医生编号<input required v-model="dr.id" /></label>
+                  <label>医生名<input required v-model="dr.name" /></label>
+                  <label>科室编号<input required v-model="dr.departmentId" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="admin-fieldset">
+                <legend>接诊范围</legend>
+                <div class="fields admin-fields">
+                  <label class="admin-wide">接诊范围<input required v-model="dr.scope" /></label>
+                </div>
+              </fieldset>
+              <div class="admin-editor-actions"><span>先预览，再确认保存。</span><button class="admin-preview">预览医生变更</button></div>
+            </form>
+          </section>
+
+          <section v-if="currentSection === 'rule'" class="admin-task">
+            <form
+              class="admin-editor"
+              @submit.prevent="
+                preview(
+                  '/admin/rules', 'POST',
+                  {
+                    ...(rule.ruleId ? { ruleId: rule.ruleId } : {}),
+                    departmentId: rule.departmentId,
+                    tags: rule.tags.split(/[,，、]/).map((t) => t.trim()).filter(Boolean),
+                    reason: rule.reason,
+                  },
+                  '保存导诊规则草稿',
+                )
+              "
+            >
+              <fieldset class="admin-fieldset">
+                <legend>配置所属科室与规则</legend>
+                <div class="fields admin-fields admin-fields-pair">
+                  <label>科室编号<input required v-model="rule.departmentId" /></label>
+                  <label>现有规则编号（可空）<input v-model="rule.ruleId" placeholder="留空为新建" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="admin-fieldset">
+                <legend>编辑匹配内容</legend>
+                <div class="fields admin-fields admin-fields-pair">
+                  <label>标签与同义词<input required v-model="rule.tags" placeholder="用逗号分隔" /></label>
+                  <label>匹配理由<input required v-model="rule.reason" /></label>
+                </div>
+              </fieldset>
+              <div class="admin-editor-actions"><span>草稿不参与患者端匹配。</span><button class="admin-preview">预览草稿</button></div>
+            </form>
+            <h3 class="admin-subtitle">规则版本与发布</h3>
+            <p v-if="!rules.length" class="admin-empty">尚无规则版本。</p>
+            <div v-for="r in rules" :key="r.ruleId + ':' + r.version" class="admin-rule-row">
+              <span>
+                <strong>{{ r.tags }}</strong> <span class="admin-status">{{ displayStatus(r.status) }}</span>
+                <small>{{ departmentLabel(r.departmentId) }} · {{ r.ruleId }} · v{{ r.version }}</small>
+              </span>
+              <button
+                v-if="r.status === 'DRAFT'"
+                type="button"
+                @click="preview('/admin/rules/' + r.ruleId + '/publish', 'POST', { version: r.version }, '发布 ' + r.tags)"
+              >预览发布</button>
+            </div>
+          </section>
+
+          <section v-if="currentSection === 'publish'" class="admin-task">
+            <form class="admin-editor" @submit.prevent="createSchedule">
+              <fieldset class="admin-fieldset">
+                <legend>医生、院区与日期</legend>
+                <p id="admin-schedule-date-note" class="admin-caption">排班日期：<strong>{{ displayDay(sc.date) || "未选择" }}</strong>。时间均为北京时间。</p>
+                <div class="fields admin-fields">
+                  <label>
+                    医生
+                    <select v-model="sc.doctorId" aria-label="医生">
+                      <option v-for="d in cat.doctors" :key="d.doctorId" :value="d.doctorId">{{ d.name }}</option>
+                    </select>
+                  </label>
+                  <label>
+                    院区
+                    <select v-model="sc.campusId" aria-label="院区">
+                      <option v-for="c in campuses" :key="c.campusId" :value="c.campusId">{{ c.name }}</option>
+                    </select>
+                  </label>
+                  <label>日期<input required type="date" aria-label="日期" aria-describedby="admin-schedule-date-note" v-model="sc.date" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="admin-fieldset">
+                <legend>出诊时段与号源</legend>
+                <div class="fields admin-fields admin-fields-four">
+                  <label>开始<input required type="time" v-model="sc.start" /></label>
+                  <label>结束<input required type="time" v-model="sc.end" /></label>
+                  <label>容量<input required type="number" min="1" v-model="sc.capacity" /></label>
+                  <label>费用（分）<input required type="number" min="0" v-model="sc.fee" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="admin-fieldset">
+                <legend>退改规则与报到指引</legend>
+                <div class="fields admin-fields admin-fields-pair">
+                  <label>退号截止（当日）<input required type="time" v-model="sc.cancel" /></label>
+                  <label>改约截止（当日）<input required type="time" v-model="sc.reschedule" /></label>
+                  <label class="admin-wide">覆盖指引（可空）<input v-model="sc.override" placeholder="留空则继承院区科室默认值" /></label>
+                </div>
+              </fieldset>
+              <div class="admin-editor-actions"><span>核对时段、费用与退改截止后再保存。</span><button class="admin-preview">预览新排班</button></div>
+            </form>
+          </section>
+
+          <section v-if="currentSection === 'adjust'" class="admin-task">
+            <p v-if="!cat.schedules.length" class="admin-empty">当前没有可调整的排班时段。</p>
+            <form class="admin-editor" @submit.prevent="run(editSchedule)">
+              <fieldset class="admin-fieldset">
+                <legend>选择已发布时段</legend>
+                <div class="fields admin-fields">
+                  <label class="admin-wide">
+                    排班时段
+                    <select required v-model="change.key" aria-label="排班时段">
+                      <option value="">请选择</option>
+                      <option v-for="s in cat.schedules" :key="s.slotId" :value="s.slotId">
+                        {{ displayDay(s.day) }} · {{ campusLabel(s.campusId) }} · {{ doctorLabel(s.doctorId) }} · {{ s.slotId }}（v{{ s.version }}）
+                      </option>
+                    </select>
+                  </label>
+                </div>
+                <div v-if="selectedSchedule" class="admin-current">
+                  <span>当前状态</span><strong>{{ displayStatus(selectedSchedule.status) || "未知" }}</strong>
+                  <span class="admin-object-extra">容量 {{ selectedSchedule.capacity }} · v{{ selectedSchedule.version }}</span>
+                </div>
+              </fieldset>
+              <fieldset class="admin-fieldset">
+                <legend>编辑变更项</legend>
+                <div class="fields admin-fields admin-fields-pair">
+                  <label>
+                    变更项
+                    <select v-model="change.mode" aria-label="变更项">
+                      <option value="capacity">容量</option>
+                      <option value="status">开放状态</option>
+                      <option value="guide">覆盖指引</option>
+                      <option value="cut">退改截止</option>
+                    </select>
+                  </label>
+                  <label v-if="change.mode === 'capacity'">新容量<input type="number" min="1" required v-model="change.capacity" /></label>
+                  <label v-else-if="change.mode === 'guide'">完整指引<input v-model="change.value" placeholder="留空清除，恢复默认" /></label>
+                  <label v-else-if="change.mode === 'cut'">新的两项截止<input type="datetime-local" required v-model="change.cut" /></label>
+                  <label v-else>
+                    状态
+                    <select v-model="change.status" aria-label="状态">
+                      <option value="OPEN">开放新约</option>
+                      <option value="CLOSED">停止新约（保留已有号）</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
+              <div class="admin-editor-actions"><span>预览将保留当前排班版本。</span><button class="admin-preview">预览排班调整</button></div>
+            </form>
+          </section>
         </div>
-      </details>
-      <details>
-        <summary>发布排班</summary>
-        <form class="fields" @submit.prevent="createSchedule">
-          <label
-            >医生<select v-model="sc.doctorId">
-              <option v-for="d in cat.doctors" :value="d.doctorId">
-                {{ d.name }}
-              </option>
-            </select></label
-          ><label
-            >院区<select v-model="sc.campusId">
-              <option v-for="c in campuses" :value="c.campusId">
-                {{ c.name }}
-              </option>
-            </select></label
-          ><label>日期<input required type="date" v-model="sc.date" /></label
-          ><label>开始<input required type="time" v-model="sc.start" /></label
-          ><label>结束<input required type="time" v-model="sc.end" /></label
-          ><label
-            >退号截止（当日）<input
-              required
-              type="time"
-              v-model="sc.cancel" /></label
-          ><label
-            >改约截止（当日）<input
-              required
-              type="time"
-              v-model="sc.reschedule" /></label
-          ><label
-            >容量<input
-              required
-              type="number"
-              min="1"
-              v-model="sc.capacity" /></label
-          ><label
-            >费用（分）<input
-              required
-              type="number"
-              min="0"
-              v-model="sc.fee" /></label
-          ><label class="wide"
-            >覆盖指引（可空）<input
-              v-model="sc.override"
-              placeholder="留空则继承院区科室默认值" /></label
-          ><button>预览新排班</button>
-        </form>
-      </details>
-      <details>
-        <summary>调整容量、截止时间与覆盖指引</summary>
-        <form class="fields" @submit.prevent="run(editSchedule)">
-          <label
-            >排班时段<select required v-model="change.key">
-              <option value="">请选择</option>
-              <option v-for="s in cat.schedules" :value="s.slotId">
-                {{ s.day }} / {{ s.doctorId }} / {{ s.slotId }}（v{{
-                  s.version
-                }}）
-              </option>
-            </select></label
-          ><label
-            >变更项<select v-model="change.mode">
-              <option value="capacity">容量</option>
-              <option value="status">开放状态</option>
-              <option value="guide">覆盖指引</option>
-              <option value="cut">退改截止</option>
-            </select></label
-          ><label v-if="change.mode === 'capacity'"
-            >新容量<input
-              type="number"
-              min="1"
-              required
-              v-model="change.capacity" /></label
-          ><label v-else-if="change.mode === 'guide'"
-            >完整指引<input
-              v-model="change.value"
-              placeholder="留空清除，恢复默认" /></label
-          ><label v-else-if="change.mode === 'cut'"
-            >新的两项截止<input
-              type="datetime-local"
-              required
-              v-model="change.cut" /></label
-          ><label v-else
-            >状态<select v-model="change.status">
-              <option value="OPEN">开放新约</option>
-              <option value="CLOSED">停止新约（保留已有号）</option>
-            </select></label
-          ><button>预览排班调整</button>
-        </form>
-      </details>
-      <section v-if="pending" class="warn">
-        <h3>待确认：{{ pending.summary }}</h3>
-        <pre>{{ JSON.stringify(pending.body, null, 2) }}</pre>
-        <button :disabled="busy" @click="run(commit)">确认保存变更</button>
-        <button class="ghost" @click="pending = null">放弃修改</button>
-      </section></template
-    >
-    <p role="status" class="notice" v-if="note">{{ note }}</p>
-    <ClinicalReport />
+
+        <div v-show="currentSection === 'report'" ref="reportRegion" id="admin-pane-report" class="admin-report">
+          <ClinicalReport />
+        </div>
+      </div>
+    </div>
   </section>
 </template>
+
+<style src="./admin-workspace-v11.css"></style>

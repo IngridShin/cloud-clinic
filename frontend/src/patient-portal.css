@@ -1,0 +1,119 @@
+/* V5 applies only to the signed-in patient portal. No shared component or doctor palette is overridden. */
+@font-face{font-family:"Portal Editorial";src:url("/fonts/portal-editorial-sc-bold.woff") format("woff");font-style:normal;font-weight:700;font-display:swap}
+#app .portal-header {background:white;border-bottom:1px solid var(--line);box-shadow:none}
+#app .portal-header-inner,#app .shell.portal-shell{width:min(1120px,calc(100% - 80px))}
+#app .portal-header-inner{position:relative;display:flex;align-items:center;gap:16px;min-height:64px}
+#app .portal-brand {display:inline-flex;align-items:center;gap:8px;padding:8px 0;white-space:nowrap;border:0;color:var(--text);background:none;margin-right:auto}
+#app .portal-brand:hover{background:transparent;color:var(--primary)}
+#app .portal-brand-icon {width:32px;height:32px;display:grid;place-content:center;border:1px solid var(--primary-edge);border-radius:6px;color:var(--primary);background:var(--primary-tint)}
+#app .portal-brand-icon svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#app .portal-wordmark{font:700 20px/24px "Portal Editorial",var(--editorial);letter-spacing:.035em}
+#app .portal-brand-by{margin-left:4px;padding-left:12px;border-left:1px solid var(--line);color:var(--muted);font-size:12px;letter-spacing:.08em}
+#app header .portal-nav{display:flex;gap:12px;min-height:64px;margin:0;align-items:center;overflow:visible}
+#app header .portal-nav button{position:relative;border:0;border-radius:6px;background:none;min-height:40px;color:var(--text);padding:8px 12px;line-height:24px}
+#app header .portal-nav button[aria-current="page"] {color:var(--primary);font-weight:650}
+#app header .portal-nav button[aria-current="page"]::after{position:absolute;content:"";height:2px;left:12px;right:12px;bottom:4px;background:var(--primary)}
+#app header .portal-nav button:hover:not(:disabled) {color:var(--primary);background:var(--primary-tint)}
+#app .portal-book-top {display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px;background:transparent;color:var(--primary);border-color:var(--primary-edge)}
+#app .portal-book-top:hover,#app .portal-menu-button:hover{background:var(--primary-tint)}
+#app .portal-account {position:relative;border:0;padding:0;margin:0}
+#app .portal-account summary,#app .portal-menu-button{display:grid;place-content:center;width:40px;height:40px;padding:8px;border:0;margin:0;list-style:none;border-radius:6px}
+#app .portal-account summary::-webkit-details-marker{display:none}
+#app .portal-account summary svg,#app .portal-menu-button svg{width:20px;height:20px;stroke:var(--primary);stroke-width:1.6;stroke-linecap:round}
+#app .portal-account div {position:absolute;top:calc(100% + 8px);right:0;z-index:3;display:grid;gap:8px;min-width:144px;padding:16px;border:1px solid var(--line);border-radius:6px;background:white;box-shadow:0 8px 24px rgba(32,38,86,.10)}
+#app .portal-account div span{color:var(--muted);font-size:12px}
+#app .portal-header .portal-account-exit,#app .portal-menu-button{display:none}
+#app .portal-shell {align-content:start}
+#app .portal-front{min-width:0}
+#app .portal-hero{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));background:var(--canvas)}
+#app .portal-copy {grid-column:span 6;min-height:clamp(408px,34vw,488px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:40px clamp(24px,4vw,64px) 40px 0}
+#app .portal-kicker{display:flex;align-items:center;gap:8px;color:var(--primary);font-size:12px;font-weight:600;line-height:20px;letter-spacing:.075em;margin:0}
+#app .portal-kicker > span{width:22px;height:2px;background:var(--primary)}
+#app .portal-kicker i{font-style:normal;color:var(--muted)}
+#app .portal-copy h1,#app .portal-guide h1{font:700 20px/1.62 "Portal Editorial",var(--editorial);letter-spacing:.055em;color:var(--text)}
+#app .portal-copy h1{margin:24px 0 16px}
+#app .portal-copy h1 span{display:block}
+#app .portal-summary{font-size:14px;line-height:1.85;color:var(--muted);margin:0;max-width:32em}
+#app .portal-actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:24px 0 0}
+#app .portal-primary{display:inline-flex;align-items:center;gap:24px;min-height:44px;padding:8px 16px;background:var(--primary);border:1px solid var(--primary);color:white;font-weight:600}
+#app .portal-primary span{font:400 16px/1 Arial,sans-serif}
+#app .portal-primary:hover:not(:disabled){background:var(--text);border-color:var(--text);color:white}
+#app .portal-link {display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;background:none;color:var(--primary);min-height:44px;padding:8px;font-weight:550}
+#app .portal-link:hover:not(:disabled){background:var(--primary-tint);border-color:transparent}
+#app .portal-trail{display:flex;align-items:center;gap:8px;margin:32px 0 0;color:var(--muted);font-size:12px;white-space:nowrap}
+#app .portal-trail b{font-family:Arial,sans-serif;font-size:12px;color:var(--primary);font-weight:600}
+#app .portal-trail i{height:1px;width:16px;background:var(--control-line)}
+#app .portal-photo{grid-column:span 6;position:relative;align-self:stretch;overflow:hidden;min-width:0;min-height:0;margin:0;background:var(--primary-tint)}
+#app .portal-photo img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center 64%}
+#app .portal-photo figcaption{position:absolute;left:24px;bottom:24px;background:rgba(255,255,255,.94);border-radius:6px;padding:8px 16px 8px 12px;border-left:3px solid var(--primary);display:grid;gap:2px}
+#app .portal-photo figcaption span{font-size:14px;line-height:20px;font-weight:600}
+#app .portal-photo figcaption small{color:var(--muted);font:500 12px/16px Arial,sans-serif;letter-spacing:.045em}
+#app .portal-services {background:white;box-shadow:0 0 0 100vmax white;clip-path:inset(0 -100vmax);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:0;padding:40px 0}
+#app .portal-service{border:0;border-radius:0;text-align:left;background:white;display:grid;align-content:start;gap:8px;padding:16px 24px;position:relative;color:var(--text)}
+#app .portal-service:first-child{padding-left:0}
+#app .portal-service + .portal-service::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:1px;background:var(--line)}
+#app .portal-service:hover:not(:disabled){background:var(--inset);color:var(--primary)}
+#app .portal-service:focus-visible{outline-offset:-2px}
+#app .portal-service-top,#app .portal-service-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#app .portal-service-top{color:var(--primary);margin-bottom:12px}
+#app .portal-service-top svg{height:24px;width:24px;stroke:var(--primary);stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#app .portal-service-top > span{font:400 12px/16px Arial,sans-serif;color:var(--muted)}
+#app .portal-service-name b{font:700 16px/24px "Portal Editorial",var(--editorial);letter-spacing:.025em}
+#app .portal-service-name > span{font:400 16px/24px Arial,sans-serif;color:var(--primary)}
+#app .portal-service-desc{font-size:12px;color:var(--muted);line-height:20px}
+#app main:has(.portal-front) footer{background:white;box-shadow:0 0 0 100vmax white;clip-path:inset(0 -100vmax);margin:0;padding:16px 0 24px}
+body:has(.portal-front){background:linear-gradient(var(--canvas) 0 calc(64px + clamp(408px,34vw,488px)),white 0)}
+#app .portal-shell > .notice,#app .portal-shell > .warn{margin:16px 0}
+#app .portal-guide{background:white;margin:32px 0;padding:32px;border-radius:6px;border:1px solid var(--line)}
+#app .portal-guide h1{margin:16px 0}
+#app .portal-guide ol{list-style:none;margin:8px 0 0;padding:0}
+#app .portal-guide li{display:flex;gap:16px;align-items:flex-start;border-top:1px solid var(--line);padding:16px 0}
+#app .portal-guide li > span{font:500 12px/24px Arial,sans-serif;color:var(--primary)}
+#app .portal-guide h2{font:700 16px/24px "Portal Editorial",var(--editorial);margin:0}
+#app .portal-guide li p{color:var(--muted);max-width:56em;margin:4px 0 0}
+#app #manage-people{scroll-margin-top:80px}
+@media(max-width:860px) {
+  #app .portal-header-inner,#app .shell.portal-shell{width:calc(100% - 48px)}
+  #app .portal-header-inner{gap:8px}
+  #app header .portal-nav{gap:0}
+  #app header .portal-nav button{padding-inline:8px}
+  #app .portal-brand-by{display:none}
+  #app .portal-copy {padding-right:24px}
+  #app .portal-service{padding-inline:16px}
+}
+@media(max-width:680px){
+  #app .portal-header-inner,#app .shell.portal-shell{width:calc(100% - 32px)}
+  #app .portal-header-inner{min-height:56px;gap:4px}
+  #app .portal-brand-icon{width:28px;height:28px}
+  #app .portal-wordmark{font-size:16px}
+  #app .portal-book-top{padding-inline:10px;font-size:12px;min-height:36px}
+  #app .portal-menu-button{display:grid;background:none}
+  #app .portal-account{display:none}
+  #app header .portal-nav{display:none;position:absolute;z-index:3;top:calc(100% - 1px);right:0;left:0;min-height:0;margin:0;padding:8px;border:1px solid var(--line);border-radius:6px;background:white;box-shadow:0 8px 20px rgba(32,38,86,.12)}
+  #app header .portal-nav.is-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  #app .portal-nav .portal-account-exit{display:block}
+  #app .portal-copy,#app .portal-photo{grid-column:1/-1}
+  #app .portal-copy{min-height:0;padding:24px 0;display:block}
+  #app .portal-copy h1{margin:12px 0 8px;line-height:1.45}
+  #app .portal-summary{line-height:1.6}
+  #app .desktop-break{display:none}
+  #app .portal-actions{margin:16px 0 0;gap:8px}
+  #app .portal-trail{margin:16px 0 0}
+  #app .portal-photo{height:clamp(152px,41vw,224px)}
+  #app .portal-photo img{object-position:center 67%}
+  #app .portal-photo figcaption{left:12px;bottom:12px;padding:4px 8px}
+  #app .portal-photo figcaption span{font-size:12px;line-height:16px}
+  #app .portal-services {grid-template-columns:repeat(2,minmax(0,1fr));padding:8px 0 16px}
+  #app .portal-service{padding:16px;gap:4px}
+  #app .portal-service:nth-child(odd){padding-left:0}
+  #app .portal-service:nth-child(odd)::before{display:none}
+  #app .portal-service:nth-child(n+3){border-top:1px solid var(--line)}
+  #app .portal-service-top{margin-bottom:4px}
+  #app .portal-service-top svg{width:20px;height:20px}
+  #app .portal-service-desc{line-height:18px}
+  #app .portal-service-name b{font-size:16px}
+  body:has(.portal-front){background:var(--canvas)}
+  #app .portal-guide{margin:16px 0;padding:16px}
+  #app .portal-guide h1{line-height:1.5}
+}
+@media(prefers-reduced-motion:reduce){#app .portal-header button,#app .portal-front button{transition:none}}

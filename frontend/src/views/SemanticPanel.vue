@@ -47,7 +47,7 @@ async function suggest() {
 </script>
 <template>
   <details class="semantic-panel" data-testid="ai-triage">
-    <summary>AI 辅助选科 · 自然语言</summary>
+    <summary class="semantic-trigger" aria-label="AI 辅助选科"><span class="when-shut">输入就诊描述</span><span class="when-open">AI 辅助选科 · 收起</span> <span aria-hidden="true">↗</span></summary>
     <p>
       只匹配当前已发布的演示标签，不作诊断、不自动预约。请勿输入姓名、联系方式或真实病历。
     </p>
@@ -60,7 +60,7 @@ async function suggest() {
           autocomplete="off"
           placeholder="例如：上次来过，这回想再约一次"
       /></label>
-      <button :disabled="busy || !text.trim()">
+      <button class="ghost" :disabled="busy || !text.trim()">
         {{ busy ? "正在匹配…" : "匹配演示标签" }}
       </button>
     </form>

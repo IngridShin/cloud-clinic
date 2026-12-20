@@ -1,6 +1,5 @@
 <script setup>
 import { ref, watch } from "vue";
-import SemanticPanel from "./SemanticPanel.vue";
 import { api, query, auth, money, fmt } from "../api/http";
 const p = defineProps([
     "filters",
@@ -8,9 +7,8 @@ const p = defineProps([
     "docs",
     "slots",
     "full",
-    "lookupPending",
   ]),
-  emit = defineEmits(["department", "select", "login", "aiChoose", "aiManual"]);
+  emit = defineEmits(["department", "select", "login"]);
 const text = ref(""),
   matches = ref(null),
   compareIds = ref([]),
@@ -85,19 +83,8 @@ async function reserveNotice() {
 }
 </script>
 <template>
-  <section class="panel">
-    <div class="section-head">
-      <span class="step">02</span>
-      <div>
-        <h2>选科与医生比较</h2>
-        <p>也可以跳过辅助选科，直接按已知科室预约。</p>
-      </div>
-    </div>
-    <SemanticPanel
-      :lookup-pending="lookupPending"
-      @choose="(id) => emit('aiChoose', id)"
-      @manual="emit('aiManual')"
-    />
+  <section class="tile tools-card" aria-label="选科与医生比较">
+    <h2>辅助工具</h2>
     <details>
       <summary>用演示标签辅助选科</summary>
       <form class="fields" @submit.prevent="run(triage)">
@@ -151,7 +138,7 @@ async function reserveNotice() {
         </article>
       </div>
     </details>
-    <div v-if="full" class="sub" id="alternatives">
+    <div v-if="full" class="sub alternatives-card" id="alternatives">
       <h3>{{ full.doctorName }} · {{ fmt(full.startsAt) }} 已满</h3>
       <p>只放宽你勾选的条件。候补不会代你预约。</p>
       <div class="fields">

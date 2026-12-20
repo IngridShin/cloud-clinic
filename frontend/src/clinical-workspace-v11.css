@@ -1,0 +1,147 @@
+/* V11 院内岗位：队列负责找到记录，右侧负责核对和办理。仅应用于这些组件，不覆盖患者端。 */
+#app :is(.cw-workspace,.cw-transfer,.cw-report) {min-width:0; color:var(--text,#202656);font-family:-apple-system,"Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-size:14px; line-height:1.55;}
+#app .outpatient.cw-workspace {padding:0; margin:0 0 24px; background:transparent; border:0;box-shadow:none;}
+#app .cw-title,#app .cw-admission>.cw-transfer-head {display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap; padding:0 0 16px;border-bottom:1px solid var(--line);margin:0 0 24px;}
+#app .cw-title h2,#app .cw-admission>.cw-transfer-head h2 {margin:0; font:650 20px/1.5 -apple-system,"Microsoft YaHei","Noto Sans CJK SC",sans-serif;letter-spacing:0;color:var(--text);}
+#app .cw-title p,#app .cw-admission>.cw-transfer-head p,#app .cw-transfer-head .meta {margin:4px 0 0;color:var(--muted); font-size:14px;max-width:80ch;}
+#app .cw-context,#app .cw-count,#app .cw-kicker {font-size:12px;line-height:1.5;font-weight:550;color:var(--muted);}
+#app .cw-context {border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--inset);}
+#app .cw-count {color:var(--primary);background:var(--primary-tint); padding:2px 8px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#app .cw-title h2,#app .cw-workspace h3,#app .cw-transfer h2,#app .cw-transfer h3,#app .cw-report summary b {font-family:-apple-system,"Microsoft YaHei","Noto Sans CJK SC",sans-serif;letter-spacing:0;}
+#app .outpatient.cw-workspace .op-split {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;align-items:start; margin:0;}
+#app .cw-workspace .op-split>.op-rail {grid-column:span 4; min-width:0;display:block;}
+#app .cw-workspace .op-split>.clinic-detail-side {grid-column:span 8; min-width:0;padding:0; border:0;scroll-margin-top:80px; }
+#app .cw-workspace .op-split>.clinic-detail-side:focus,#app .cw-workspace .cw-queue:focus{outline:0;}
+#app .cw-workspace .op-split>.clinic-detail-side:focus-visible,#app .cw-workspace .cw-queue:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+#app .outpatient.cw-workspace .cw-queue,#app .outpatient.cw-workspace .op-detail,#app .cw-placeholder,#app .cw-registration{padding:16px;background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0;box-shadow:none;margin:0;}
+#app .cw-workspace .cw-queue {scroll-margin-top:80px;}
+#app .cw-queue .cw-section-head,#app .cw-transfer>.cw-section-head,#app .cw-transfer-row-head,#app .cw-detail-title {display:flex;justify-content:space-between;align-items:center;gap:8px 16px;min-width:0;}
+#app .cw-section-head h3,#app .cw-workspace .cw-placeholder h3,#app .cw-detail-title h3,#app .cw-transfer h3,#app .cw-workspace .op-detail h3,#app .cw-registration h3 {font-size:16px;line-height:1.5;margin:0;font-weight:650;}
+#app .cw-workspace .cw-caption {font-size:12px;color:var(--muted);margin:4px 0 0;}
+#app .outpatient.cw-workspace .op-query {margin:16px 0 8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+#app .cw-workspace .cw-queue .op-query input {width:100%; min-width:0;max-width:none;}
+#app .cw-workspace .cw-queue .op-query label {min-width:0;grid-column:1/-1;}
+#app .cw-workspace .cw-queue .op-query button {min-height:32px;margin:0;grid-column:auto;}
+#app .cw-workspace .cw-queue .op-query button[type=button]{background:transparent;border-color:transparent;color:var(--primary);}
+#app .cw-workspace .cw-queue .op-query button[type=button]:hover {background:var(--primary-tint);}
+#app .outpatient.cw-workspace .cw-queue .op-tile {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px 8px; border:0;border-top:1px solid var(--line);border-radius:0; padding:12px 8px;margin:0; background:transparent;box-shadow:none;align-items:center; overflow-wrap:anywhere;}
+#app .cw-workspace .cw-queue .op-tile:hover {background:var(--inset);}
+#app .outpatient.cw-workspace .cw-queue .op-tile.queue-selected {background:var(--selected); box-shadow:inset 3px 0 0 var(--primary);border-radius:6px;border-color:transparent;}
+#app .cw-workspace .cw-queue .cw-row-main {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;grid-column:1/-1;}
+#app .cw-workspace .cw-queue .cw-row-main strong {font-size:14px;line-height:1.5;}
+#app .outpatient.cw-workspace .op-state,#app .cw-transfer .op-state {margin:0;padding:1px 6px;font-size:12px;font-weight:600;line-height:18px;white-space:normal;border:0;border-radius:6px; background:var(--primary-tint);color:var(--primary);width:fit-content;display:inline-block;}
+#app .cw-workspace .cw-queue .cw-row-main .cw-finished {background:var(--inset);color:var(--muted);}
+#app .outpatient.cw-workspace .cw-queue .op-tile small {grid-column:1;grid-row:2;min-width:0;color:var(--muted);font-size:12px;line-height:1.55;}
+#app .outpatient.cw-workspace .cw-queue .op-tile>button {grid-column:2;grid-row:2; width:auto;padding:4px 8px;margin:0;min-height:32px; color:var(--primary);background:transparent;border-color:var(--line);}
+#app .outpatient.cw-workspace .cw-queue .op-tile>button:hover {background:white;border-color:var(--primary);}
+#app .cw-detail-title {border-bottom:1px solid var(--line);padding:0 0 12px;}
+#app .cw-workspace .cw-kicker,#app .cw-transfer .cw-kicker {display:block;margin:0 0 2px;}
+#app .outpatient.cw-workspace .op-detail.cw-wide,#app .outpatient.cw-workspace .op-detail {padding:16px 24px 24px;overflow:visible;background:white;}
+#app .cw-workspace .cw-back {display:none;}
+#app .cw-placeholder {padding:24px; min-height:152px;border-left:3px solid var(--primary-edge);}
+#app .cw-placeholder p {margin:8px 0 0;color:var(--muted);}
+#app .cw-workspace .cw-facts,#app .cw-transfer .cw-facts,#app .cw-report .cw-report-totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:16px 0;}
+#app .cw-facts>div,#app .cw-report-totals>div {min-width:0;}
+#app .cw-facts dt,#app .cw-report-totals dt {margin:0 0 2px;font-size:12px;font-weight:500;color:var(--muted);}
+#app .cw-facts dd,#app .cw-report-totals dd {margin:0;font-size:14px;line-height:1.45;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+#app .cw-facts small {font-size:12px;font-weight:400;color:var(--muted);}
+#app .cw-facts .cw-wide{grid-column:1/-1;}
+#app .cw-workspace .cw-charge,#app .cw-reference {background:var(--inset);border-radius:6px;padding:12px 16px;margin:12px 0 16px;}
+#app .cw-charge b {margin-right:8px;font-size:16px;font-variant-numeric:tabular-nums;}
+#app .cw-charge p,#app .cw-charge span {color:var(--muted);font-size:12px;line-height:1.5;margin:2px 0 0;}
+#app .cw-workspace .op-detail .cw-chart {margin:16px 0;padding:0 0 16px;border:0;border-bottom:1px solid var(--line);}
+#app .cw-workspace .cw-chart label {font-family:inherit;font-size:14px;font-weight:600;}
+#app .cw-workspace .cw-chart textarea {min-height:72px;margin:4px 0 0;}
+#app .cw-workspace .op-detail :is(.cw-orderform,.cw-exec-form),#app .cw-workspace .cw-registration,#app .cw-confirm-admission {display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;}
+#app .cw-workspace .cw-registration {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px 16px;margin:0 0 24px;background:white;}
+#app .cw-workspace .cw-registration :is(h3,[data-testid=registration-preview]),#app .cw-workspace .cw-orderform>h3,#app .cw-workspace .cw-exec-form>h3,#app .cw-workspace .cw-exec-form>label:has(textarea) {grid-column:1/-1;}
+#app .cw-workspace :is(.cw-registration,.cw-orderform,.cw-exec-form)>label,#app .cw-transfer .fields label,#app .cw-report .fields label{min-width:0;width:100%;}
+#app .cw-workspace :is(.cw-registration,.cw-orderform,.cw-exec-form) :is(input,select,textarea),#app .cw-transfer :is(input,select),#app .cw-report :is(input,select) {box-sizing:border-box;display:block;width:100%;min-width:0;max-width:none;margin:4px 0 0;}
+#app .cw-workspace .cw-registration>button,#app .cw-workspace .op-detail :is(.cw-orderform,.cw-exec-form)>button {width:auto;min-height:36px;margin:0;justify-self:start;}
+#app .cw-workspace .cw-registration [data-testid=registration-preview]{margin:0;background:var(--inset);border:0;}
+#app .cw-workspace .cw-order-row {margin:8px 0;background:var(--inset);border:0;box-shadow:none;}
+#app .cw-workspace .cw-order-row p,#app .cw-transfer-note {margin:8px 0;}
+#app .cw-workspace .cw-section-label {margin-top:16px;}
+#app .cw-workspace .cw-empty-state,#app .cw-transfer .cw-empty-state {font-size:14px;color:var(--muted);border-left:2px solid var(--line);padding:4px 12px;margin:12px 0;}
+#app .cw-transfer.cw-admission {border:1px solid var(--line);border-radius:6px;margin:0 0 24px;padding:24px;background:white;}
+#app .cw-transfer.cw-admission .cw-transfer-head {display:block;margin-bottom:16px;border:0;padding:0;}
+#app .cw-transfer:not(.cw-admission) {background:var(--inset);padding:16px;margin:16px 0;border:1px solid var(--line);border-radius:6px;}
+#app .cw-transfer:not(.cw-admission)>.cw-transfer-head {margin:0 0 8px;}
+#app .cw-transfer>.cw-section-head {border-top:1px solid var(--line);padding-top:16px;margin-top:16px;}
+#app .cw-transfer .cw-transfer-filter,#app .cw-report .fields {display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px 16px;}
+#app .cw-transfer .cw-transfer-filter label,#app .cw-report .fields label {max-width:290px;flex:1 1 160px;}
+#app .cw-transfer .transfer-row {background:white;border:1px solid var(--line);padding:16px;border-radius:6px; margin:12px 0;}
+#app .cw-transfer.cw-admission .transfer-row {margin:0;padding:16px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;}
+#app .cw-transfer.cw-admission .transfer-row:last-child {border:0;padding-bottom:0;}
+#app .cw-transfer .transfer-row .cw-facts {margin:12px 0;}
+#app .cw-transfer.cw-admission .cw-facts {grid-template-columns:repeat(4,minmax(0,1fr));}
+#app .cw-transfer .cw-confirm-admission {background:var(--inset);padding:12px;margin:12px 0 0;border-radius:6px;}
+#app .cw-report.panel {border:1px solid var(--line);border-radius:6px;background:white;margin:24px 0 0;padding:16px 24px;}
+#app .cw-report summary {color:var(--text);cursor:pointer;}
+#app .cw-report summary:focus-visible {outline:2px solid var(--primary);outline-offset:3px;}
+#app .cw-report summary:hover {color:var(--primary);}
+#app .cw-report summary b {font-size:16px;}
+#app .cw-report .cw-report-totals{grid-template-columns:repeat(4,minmax(0,1fr));background:var(--inset);border-radius:6px;padding:16px;gap:12px 16px;}
+#app .cw-report .cw-report-totals dd {font-size:16px;}
+#app .cw-report .cw-audit-entry {padding:8px 0;border-top:1px solid var(--line);margin:0;}
+@media(max-width:760px) {
+ #app .outpatient.cw-workspace .op-split {grid-template-columns:minmax(0,1fr);gap:16px;}
+ #app .outpatient.cw-workspace .op-split>.op-rail,#app .outpatient.cw-workspace .op-split>.clinic-detail-side {grid-column:1/-1;}
+ #app .outpatient.cw-workspace .op-detail {padding:16px;}
+ #app .cw-workspace .cw-back {display:inline-block; margin:0 0 8px;font-size:12px;min-height:32px;}
+ #app .cw-title {margin-bottom:16px;padding-bottom:12px;}
+ #app .cw-workspace .cw-registration {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px;}
+ #app .cw-admission.panel,#app .cw-report.panel {padding:16px;}
+ #app .cw-transfer.cw-admission .cw-facts,#app .cw-report .cw-report-totals {grid-template-columns:repeat(2,minmax(0,1fr));}
+ #app .cw-workspace .cw-queue .op-query button {min-height:40px;}
+ #app .cw-workspace .cw-placeholder {min-height:0;}
+}
+@media(max-width:440px) {
+ #app .cw-workspace .cw-registration {grid-template-columns:1fr;}
+ #app .cw-workspace .cw-title .cw-context {display:none;}
+ #app .cw-workspace .cw-facts,#app .cw-transfer .cw-facts {gap:8px;}
+ #app .cw-transfer.cw-admission {padding:16px;}
+ #app .cw-transfer .cw-transfer-filter label,#app .cw-report .fields label {flex:1 1 100%;max-width:100%;}
+ #app .cw-workspace .cw-registration>button {justify-self:stretch;}
+ #app .cw-workspace .cw-orderform,#app .cw-workspace .cw-exec-form {grid-template-columns:1fr;}
+}
+
+#app .cw-report .cw-report-totals {grid-template-columns:repeat(3,minmax(0,1fr));}
+#app .cw-report-totals>div>span{display:block;font-size:12px;color:var(--muted);}
+#app .cw-report-totals>div>b{font-size:16px;font-weight:600;overflow-wrap:anywhere;}
+@media(max-width:600px){#app .cw-report .cw-report-totals{grid-template-columns:1fr;gap:8px;}#app .cw-report-totals>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}}
+/* 全局 header 是顶栏；工作区内的语义标题不能吸顶、遮挡表单或覆盖焦点。 */
+#app .cw-workspace header,#app .cw-transfer header {position:static;z-index:auto;background:transparent;box-shadow:none;top:auto;}
+#app .outpatient.cw-workspace>.cw-title {padding:0 0 12px;margin:16px 0; border-color:var(--control-line);}
+
+/* V12：工作列表与详情是不同层级，手机每次只显示当前办理区。 */
+#app .outpatient.cw-layout-v12>.cw-title {background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin:16px 0;}
+#app .cw-layout-v12 .cw-visit-heading {min-height:0;padding-bottom:8px;}
+#app .cw-layout-v12 .cw-visit-heading h3 small {font-weight:500;white-space:normal;}
+#app .cw-layout-v12 .cw-visit-heading p {margin:2px 0 0;color:var(--muted);font-size:12px;line-height:18px;}
+#app .cw-layout-v12 .cw-visit-heading p b {color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;}
+#app .cw-layout-v12 .cw-visit-references {margin:12px 0;gap:8px 16px;}
+#app .cw-layout-v12 .cw-record-jumps {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:8px 0 0;padding:0 0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;}
+#app .cw-layout-v12 .cw-record-jumps button {margin:0;min-height:32px;padding:4px 8px;border:0;background:transparent;color:var(--primary);font-size:14px;line-height:20px; white-space:nowrap;}
+#app .cw-layout-v12 .cw-record-jumps button:hover {background:var(--primary-tint);text-decoration:underline;}
+#app .cw-layout-v12 .cw-visit-meta {border:0;margin:0;padding:4px 0;background:transparent;}
+#app .cw-layout-v12 .cw-visit-meta summary {cursor:pointer;margin:0;color:var(--muted);font-size:12px;padding:4px 0;}
+#app .cw-layout-v12 .cw-visit-meta summary:hover {color:var(--primary);}
+#app .cw-layout-v12 .cw-visit-meta[open] {padding-bottom:8px;}
+#app .cw-layout-v12 .cw-visit-meta .cw-charge {padding:8px 12px;margin:4px 0;}
+#app .cw-layout-v12 .cw-record-section {padding:12px 0;border-top:1px solid var(--line);scroll-margin-top:80px;}
+#app .cw-layout-v12 .cw-record-section:focus {outline:none;}
+#app .cw-layout-v12 .cw-record-section:focus-visible {outline:2px solid var(--primary);outline-offset:2px;}
+#app .cw-layout-v12 #cw-record-chart .cw-chart {margin:8px 0 0;padding:0;border:0;}
+#app .cw-layout-v12 #cw-record-transfer>.cw-transfer {margin:0;}
+#app .cw-layout-v12 .cw-feedback {grid-column:1/-1;padding:4px 8px;margin:8px 0 0;color:var(--primary);font-size:14px;line-height:1.5;border-left:2px solid var(--primary-edge);background:var(--inset);border-radius:0 6px 6px 0;overflow-wrap:anywhere;}
+#app .cw-layout-v12 .cw-feedback-error {color:#972b25;border-color:#b73e35;background:#fdf2f0;}
+#app .cw-layout-v12 .cw-queue .op-tile button {scroll-margin-block:80px 12px;}
+@media(max-width:760px) {
+ #app .outpatient.cw-layout-v12:not(.cw-mobile-detail-open) .clinic-detail-side {display:none;}
+ #app .outpatient.cw-layout-v12.cw-mobile-detail-open :is(.op-rail,.cw-registration,.cw-report) {display:none;}
+ #app .outpatient.cw-layout-v12.cw-mobile-detail-open>.cw-title {display:none;}
+ #app .outpatient.cw-layout-v12.cw-mobile-detail-open .clinic-detail-side {margin-top:16px;}
+ #app .outpatient.cw-layout-v12.cw-mobile-detail-open .cw-back {background:#fff;min-height:40px;}
+ #app .cw-layout-v12 .cw-record-jumps button {min-height:40px;}
+}

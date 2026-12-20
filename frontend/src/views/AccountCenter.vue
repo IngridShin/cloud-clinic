@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from "vue";
 import { auth, api, query, fmt, day } from "../api/http";
+defineProps({showPeople: Boolean});
 const emit = defineEmits(["favorites", "record", "slot"]);
 const own = ref([]),
   pending = ref([]),
@@ -122,37 +123,16 @@ watch(
 onMounted(() => run(reload));
 </script>
 <template>
-  <section class="panel">
-    <div class="section-head">
-      <span class="step">03</span>
-      <div>
-        <h2>授权、候补与站内消息</h2>
-        <p>查阅与办理都按当前登录账号和实际就诊人重新校验。</p>
-      </div>
+  <section class="panel account-workspace" aria-labelledby="account-services-title">
+    <div class="flow-head">
+      <div><h2 id="account-services-title">账户服务</h2><p>按当前账号和实际就诊人查看消息及授权。</p></div>
+      <button v-if="auth.user?.role === 'PATIENT'" class="ghost" @click="run(reload)">刷新个人工作台</button>
     </div>
-    <p v-if="!auth.user">请先登录查看个人工作台。</p>
-    <template v-else-if="auth.user.role === 'PATIENT'"
-      ><button class="ghost" @click="run(reload)">刷新个人工作台</button>
-      <details open>
-        <summary>站内消息</summary>
-        <label class="check"
-          ><input type="checkbox" v-model="unread" />只看未读</label
-        >
-        <p v-if="!msgs.length">暂无消息。</p>
-        <div class="row" v-for="m in msgs">
-          <div>
-            <b>{{ labels[m.kind] || m.kind }}</b> ·
-            {{ m.isRead ? "已读" : "未读"
-            }}<small>{{ fmt(m.createdAt) }}</small>
-          </div>
-          <button class="ghost" @click="run(() => textMsg(m))">
-            {{ m.kind === "SLOT_AVAILABLE" ? "重查这个号源" : "查看预约" }}
-          </button>
-        </div>
-      </details>
-      <details>
+    <p v-if="!auth.user" class="empty-state">请先登录查看个人工作台。</p>
+    <div v-else-if="auth.user.role === 'PATIENT'" class="account-flow">
+      <details id="manage-people" class="account-block account-people" :open="showPeople || undefined">
         <summary>代办授权与常用就诊人</summary>
-        <p>
+        <p class="context-note">
           本账号：{{ auth.user.accountId }}，本人的就诊人编号：{{
             own.find((x) => x.self)?.patientId
           }}。请向已知的模拟就诊人发起申请（如 p01）。
@@ -165,16 +145,21 @@ onMounted(() => run(reload));
               placeholder="p01" /></label
           ><label
             >到期日<input type="date" required v-model="request.date" /></label
-          ><label class="check" v-for="sc in ALL"
-            ><input type="checkbox" v-model="request.scope" :value="sc" />{{
-              labels[sc]
-            }}</label
-          ><button :disabled="!request.scope.length || busy">
+          >
+          <fieldset class="request-scope">
+            <legend>申请范围</legend>
+            <div class="request-options">
+              <label class="check" v-for="sc in ALL" :key="sc">
+                <input type="checkbox" v-model="request.scope" :value="sc" />{{ labels[sc] }}
+              </label>
+            </div>
+          </fieldset>
+          <button :disabled="!request.scope.length || busy">
             提交代办申请
           </button>
         </form>
-        <h3>待本人审批</h3>
-        <p v-if="!pending.length">暂无待处理申请。</p>
+        <h3 class="account-subtitle">待本人审批</h3>
+        <p v-if="!pending.length" class="empty-state">暂无待处理申请。</p>
         <div v-for="x in pending" class="row">
           <div>
             <b>{{ x.applicant }}</b
@@ -196,7 +181,8 @@ onMounted(() => run(reload));
             ><button :disabled="busy || !chosen.length">确认授权</button>
           </div>
         </form>
-        <h3>授权记录</h3>
+        <h3 class="account-subtitle">授权记录</h3>
+        <p v-if="!grants.length" class="empty-state">暂无授权记录。</p>
         <div v-for="g in grants" class="row">
           <div>
             {{ g.proxyId }} → {{ g.patientId }} ·
@@ -221,9 +207,26 @@ onMounted(() => run(reload));
           </button>
         </div>
       </details>
-      <details>
+      <details class="account-block account-messages" open>
+        <summary>站内消息</summary>
+        <label class="check"
+          ><input type="checkbox" v-model="unread" />只看未读</label
+        >
+        <p v-if="!msgs.length" class="empty-state">暂无消息。</p>
+        <div class="row" v-for="m in msgs">
+          <div>
+            <b>{{ labels[m.kind] || m.kind }}</b> ·
+            {{ m.isRead ? "已读" : "未读"
+            }}<small>{{ fmt(m.createdAt) }}</small>
+          </div>
+          <button class="ghost" @click="run(() => textMsg(m))">
+            {{ m.kind === "SLOT_AVAILABLE" ? "重查这个号源" : "查看预约" }}
+          </button>
+        </div>
+      </details>
+      <details class="account-block account-subscriptions">
         <summary>我的候补订阅</summary>
-        <p v-if="!subs.length">
+        <p v-if="!subs.length" class="empty-state">
           当前就诊人没有候补记录。可在满号时段的“备选与候补”登记。
         </p>
         <div class="row" v-for="s in subs">
@@ -246,8 +249,8 @@ onMounted(() => run(reload));
             退出订阅
           </button>
         </div>
-      </details></template
-    >
+      </details>
+    </div>
     <p class="notice" role="status" v-if="note">{{ note }}</p>
   </section>
 </template>

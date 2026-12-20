@@ -1,4 +1,5 @@
 <script setup>
+import "../clinical-workspace-v11.css";
 import { ref } from "vue";
 import { api, auth, money, fmt } from "../api/http";
 const campus = ref("east"),
@@ -38,7 +39,7 @@ async function run(kind) {
 }
 </script>
 <template>
-  <details class="panel">
+  <details class="panel cw-report">
     <summary><b>挂号费核对与岗位审计</b></summary>
     <p>按院区及登记日（北京时间）统计，金额只含模拟挂号费。</p>
     <form class="fields" @submit.prevent="run('totals')">
@@ -51,11 +52,11 @@ async function run(kind) {
       ><button :disabled="busy">查询当日核对数</button>
     </form>
     <p v-if="totals && Number(totals.visits) === 0">当日暂无登记记录。</p>
-    <p v-if="totals" data-testid="daily">
-      就诊 {{ totals.visits }} 次；收费 {{ totals.receipts }} 笔，{{
-        money(totals.amountCents)
-      }}；已执行单据 {{ totals.completedOrders }} 张。
-    </p>
+    <div v-if="totals" data-testid="daily" class="cw-report-totals" aria-label="当日核对结果">
+      <div><span>业务量</span><b>就诊 {{ totals.visits }} 次；收费 {{ totals.receipts }} 笔</b></div>
+      <div><span>模拟挂号费</span><b>{{ money(totals.amountCents) }}</b></div>
+      <div><span>执行情况</span><b>已执行单据 {{ totals.completedOrders }} 张</b></div>
+    </div>
     <template v-if="auth.user?.role === 'STAFF'"
       ><p>审计只显示操作、岗位与结果，不记录病历或执行文本。</p>
       <form class="fields" @submit.prevent="run('audit')">
@@ -64,7 +65,7 @@ async function run(kind) {
         ><button :disabled="busy">查询岗位审计</button>
       </form>
       <p v-if="audit && !audit.length">暂无该编号的审计记录。</p>
-      <p v-for="(r, i) in audit" :key="i">
+      <p v-for="(r, i) in audit" :key="i" class="cw-audit-entry">
         {{ fmt(r.time) }} · {{ r.account }} / {{ r.role }} · {{ r.action }} ·
         {{ r.ref }} · {{ r.outcome === "SUCCESS" ? "成功" : "拒绝" }}（{{
           r.code

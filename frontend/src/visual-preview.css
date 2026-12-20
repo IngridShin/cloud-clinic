@@ -1,0 +1,629 @@
+/*
+ * 云脑诊疗 · 中后台视觉预览
+ * 此文件仅在独立预览副本引入。所有业务处理、权限和接口仍由原组件负责。
+ * 字号 12/14/16/20；8px 空间基准；V3 色板：浅蓝灰画布、白色内容面、海军蓝信息与牛仔蓝操作。
+ */
+:root {
+  /* 仅画布使用用户指定的底色；表单、卡片和表格保留白底。 */
+  --canvas: #D7DADE;
+  --primary: #19528D;
+  --text: #202656;
+  --muted: #505B6D;
+  /* 同一组蓝的浅阶只作底色，不用作 12px 正文。 */
+  --primary-tint: #E9F0FA;
+  --primary-edge: #A8BCD5;
+  --control-line: #7A889B;
+  --line: #CED5DE;
+  --inset: #F5F7FA;
+  --selected: #DFEAF9;
+}
+* { box-sizing: border-box; }
+html { font-size: 14px; }
+body {
+  background: var(--canvas);
+  color: var(--text);
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  letter-spacing: 0;
+}
+#app { min-height: 100vh; }
+#app .shell { width: min(1200px, calc(100% - 48px)); margin-inline: auto; }
+header {
+  background: #fff;
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-shadow: 0 2px 12px rgba(32,38,86,.035);
+}
+#app .bar { min-height: 64px; gap: 24px; }
+#app .brand { gap: 12px; }
+#app .brandmark {
+  background: var(--primary);
+  color: #fff;
+  border-radius: 6px;
+  font-size: 20px;
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 3px 9px var(--primary-edge);
+}
+#app .brand strong { font-size: 16px; letter-spacing: 0; font-weight: 700; }
+#app .brand small { font-size: 12px; opacity: 1; color: var(--muted); line-height: 1.1; }
+#app .user { gap: 12px; font-size: 14px; }
+#app .user > span { padding-right: 12px; border-right: 1px solid var(--line); }
+#app main.shell {
+  padding-top: 0;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 16px;
+}
+#app main.shell > * { grid-column: 1 / -1; min-width: 0; }
+#app .page-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 32px 0 24px;
+}
+#app .eyebrow {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+#app h1 { font-size: 20px; line-height: 28px; margin: 0 0 8px; letter-spacing: 0; font-weight: 700; }
+#app h2 { font-size: 16px; line-height: 24px; margin: 0 0 4px; font-weight: 700; }
+#app h3 { font-size: 14px; line-height: 22px; margin: 0 0 4px; font-weight: 700; }
+#app p { margin: 4px 0 12px; }
+#app .lead { margin: 0; max-width: 900px; color: var(--text); }
+#app .meta, #app .section-head p, #app small, #app footer { color: var(--muted); font-size: 12px; }
+#app .page-context {
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+#app .context-dot { background: var(--primary); width: 8px; height: 8px; border-radius: 50%; }
+#app nav {
+  gap: 24px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin: 0 0 24px;
+  padding: 0 4px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-height: 52px;
+  align-items: stretch;
+}
+#app nav button,
+#app nav button.active {
+  position: relative;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  min-height: 50px;
+  padding: 12px 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+#app nav button.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; }
+#app nav button:hover { background: var(--primary-tint); color: var(--primary); }
+#app .panel, #app .warn, #app .notice, #app .who {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 24px;
+  margin: 0 0 24px;
+  box-shadow: 0 1px 4px rgba(32,38,86,.025);
+}
+#app .warn, #app .notice {
+  background: var(--primary-tint);
+  border-color: var(--primary-edge);
+  border-left: 3px solid var(--primary);
+  color: var(--text);
+  box-shadow: none;
+}
+#app .notice { padding: 12px 16px; }
+#app .warn { padding: 16px; }
+#app .who {
+  padding: 12px 16px;
+  gap: 16px;
+  border-color: var(--primary-edge);
+  background: var(--primary-tint);
+  box-shadow: none;
+}
+#app .who b { font-size: 12px; color: var(--text); }
+#app .who select { min-width: 230px; }
+#app .section-head { gap: 16px; margin: 0 0 24px; align-items: flex-start; }
+#app .section-head p { margin: 4px 0 0; }
+#app .step {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: 12px;
+  border: 1px solid var(--primary-edge);
+}
+#app .fields {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+#app .fields label, #app form > label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  gap: 8px;
+}
+#app .fields label:not(.check) { min-width: 150px; }
+#app .fields input, #app .fields select, #app .fields textarea,
+#app input, #app select, #app textarea {
+  background: #fff;
+  border: 1px solid var(--control-line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 8px 12px;
+  min-height: 36px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+#app input:hover, #app select:hover, #app textarea:hover { border-color: var(--primary); }
+#app input:focus, #app select:focus, #app textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 2px var(--primary-edge); }
+#app input::placeholder, #app textarea::placeholder { color: var(--muted); }
+#app input[type="checkbox"] { min-height: 0; padding: 0; accent-color: var(--primary); }
+#app .check { border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+#app .check:hover { background: var(--primary-tint); }
+#app a { color: var(--primary); text-decoration: none; border-radius: 6px; }
+#app a:hover { text-decoration: underline; background: var(--primary-tint); }
+#app button {
+  cursor: pointer;
+  border: 1px solid var(--control-line);
+  color: var(--primary);
+  background: #fff;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 36px;
+  line-height: 20px;
+  padding: 7px 16px;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+#app button:hover:not(:disabled) { background: var(--primary-tint); border-color: var(--primary); color: var(--primary); }
+#app button:active:not(:disabled) { box-shadow: inset 0 2px 3px var(--primary-edge); }
+#app button:focus-visible, #app summary:focus-visible, #app a:focus-visible,
+#app input:focus-visible, #app select:focus-visible, #app textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+#app button:disabled { cursor: not-allowed; opacity: .55; }
+#app .user > button:not(.ghost),
+#app form.fields > button:not(.ghost):not(.danger),
+#app .op-detail form > button:not(.ghost):not(.danger),
+#app section.panel > button:not(.ghost):not(.danger) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+#app .user > button:not(.ghost):hover:not(:disabled),
+#app form.fields > button:not(.ghost):not(.danger):hover:not(:disabled),
+#app .op-detail form > button:not(.ghost):not(.danger):hover:not(:disabled),
+#app section.panel > button:not(.ghost):not(.danger):hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--primary-edge);
+}
+#app .ghost, #app .danger { background: #fff; color: var(--primary); border-color: var(--control-line); }
+#app .cards { gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+#app .card, #app .sub {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 16px;
+  box-shadow: none;
+}
+#app .card { display: flex; flex-direction: column; gap: 8px; }
+#app .card .meta { margin: 0; }
+#app .card h3 { font-size: 16px; margin: 0; }
+#app .card p { margin: 0; }
+#app .card button { align-self: flex-start; margin-top: auto; }
+#app .sub { background: var(--inset); }
+#app .sub + .sub { margin-top: 16px; }
+#app .row { border-bottom: 1px solid var(--line); padding: 16px 0; gap: 16px; }
+#app details { border-color: var(--line); padding: 16px 0; }
+#app summary {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color .16s ease, background .16s ease;
+}
+#app summary:hover { color: var(--primary); background: var(--primary-tint); }
+#app details[open] > summary { margin-bottom: 16px; }
+#app .reschedule { border-color: var(--line); }
+#app pre { font-size: 12px; }
+#app footer { border-top: 1px solid var(--line); padding: 24px 0 40px; }
+/* 原组件的 scoped 风格在预览中也换成同一视觉系统。 */
+#app .outpatient .op-tip {
+  border-color: var(--primary);
+  color: var(--text);
+  background: var(--primary-tint);
+  padding: 10px 12px;
+  border-radius: 0 6px 6px 0;
+  margin: 0 0 24px;
+}
+#app .outpatient .op-query { margin: 24px 0; }
+#app .outpatient .op-split {
+  gap: 24px;
+  grid-template-columns: minmax(240px, 4fr) minmax(0, 8fr);
+}
+#app .outpatient .op-split > section:first-child {
+  border-right: 1px solid var(--line);
+  padding-right: 24px;
+}
+#app .outpatient .op-tile {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 16px;
+  margin: 12px 0;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+#app .outpatient .op-tile:hover { border-color: var(--primary-edge); box-shadow: 0 2px 12px var(--primary-tint); }
+#app .outpatient .op-tile small { color: var(--muted); font-size: 12px; }
+#app .outpatient .op-state {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  padding: 2px 8px;
+  border: 1px solid var(--primary-edge);
+  border-radius: 6px;
+  background: var(--primary-tint);
+  margin-bottom: 8px;
+}
+#app .outpatient .op-detail {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 24px;
+  background: #fff;
+}
+#app .outpatient .op-detail textarea { border-color: var(--control-line); border-radius: 6px; padding: 8px 12px; }
+#app .outpatient .op-detail .sub { margin: 16px 0; }
+#app .transfer { margin: 0 0 24px; }
+#app .transfer .fields { gap: 16px; }
+@media (max-width: 760px) {
+  #app .shell { width: calc(100% - 24px); }
+  #app .bar { min-height: 58px; }
+  #app .brand strong { font-size: 14px; }
+  #app .brand small { display: none; }
+  #app .page-intro { margin: 24px 0 16px; }
+  #app .page-context { display: none; }
+  #app nav { margin-bottom: 16px; gap: 8px; }
+  #app .panel { padding: 16px; margin-bottom: 16px; }
+  #app .who { flex-wrap: wrap; }
+  #app .who select { min-width: 0; width: 100%; }
+  #app .fields { gap: 12px; }
+  #app .fields > label:not(.check) { flex: 1 1 100%; width: 100%; }
+  #app .fields input, #app .fields select { width: 100%; max-width: 100%; }
+  #app .outpatient .op-split { grid-template-columns: 1fr; gap: 16px; }
+  #app .outpatient .op-split > section:first-child { padding-right: 0; border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  #app .outpatient .op-detail { padding: 16px; }
+}
+
+/* V2: task-first patient page, differentiated clinical workbench. */
+#app header { box-shadow: none; }
+#app .bar { min-height: 64px; justify-content: flex-start; gap: 32px; }
+#app .brand { gap: 8px; white-space: nowrap; }
+#app .brandmark { box-shadow: none; width: 32px; height: 32px; }
+#app .brandmark svg { width: 24px; height: 24px; }
+#app header nav { border: 0; margin: 0; min-height: 64px; padding: 0; border-radius: 0; background: transparent; align-self: stretch; }
+#app header nav button { padding-inline: 8px; min-height: 64px; }
+#app .user { margin-left: auto; flex-shrink: 0; gap: 8px; }
+#app .user .ghost { padding-inline: 12px; }
+#app .user > .account-name { padding-right: 0; border: 0; margin-right: 8px; white-space: nowrap; }
+#app .desk-menu { position: relative; padding: 0; border: 0; }
+#app .desk-menu summary { list-style: none; padding: 8px; margin: 0; white-space: nowrap; }
+#app .desk-menu summary::-webkit-details-marker { display: none; }
+#app .desk-menu summary::after { content: "⌄"; margin-left: 4px; }
+#app .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#app .desk-popover {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 5;
+  width: min(400px, calc(100vw - 24px)); padding: 16px; background: white;
+  border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(32,38,86,.12);
+}
+#app .desk-popover p { font-size: 12px; margin-bottom: 16px; }
+#app .desk-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#app .desk-grid button { width: 100%; text-align: left; }
+#app .page-intro { align-items: center; margin: 24px 0; }
+#app .page-intro h1 { margin-bottom: 4px; }
+#app .page-intro .lead { color: var(--text); }
+#app .ai-gateway { display: inline-flex; justify-content: center; align-items: center; gap: 8px; white-space: nowrap; }
+#app .ai-gateway svg { width: 16px; height: 16px; }
+#app .semantic-panel { scroll-margin-top: 80px; }
+#app .semantic-panel form.fields > label { flex-basis: 384px; max-width: 100%; }
+#app .semantic-panel form.fields input { width: 100%; }
+#app .slot-panel { padding: 0; }
+#app .slot-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px 24px 0; }
+#app .slot-heading h2, #app .slot-heading p { margin: 0; }
+#app .slot-heading h2 { display: flex; gap: 8px; align-items: center; }
+#app .slot-heading p { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+#app .slot-filters {
+  display: grid; grid-template-columns: repeat(12,minmax(0,1fr));
+  padding: 16px 24px 24px; margin: 0; gap: 16px;
+}
+#app .slot-filters > label:not(.check) { min-width: 0; grid-column: span 3; }
+#app .slot-filters :is(select,input) { width: 100%; min-width: 0; max-width: none; height: 40px; }
+#app .slot-filters > button { grid-column: span 3; width: 100%; min-height: 40px; }
+#app .slot-results { border-top: 1px solid var(--line); background: var(--inset); border-radius: 0 0 6px 6px; }
+#app .result-count { font-size: 12px; line-height: 16px; font-weight: 600; border: 1px solid var(--primary-edge); padding: 0 8px; border-radius: 6px; color: var(--primary); background: var(--primary-tint); }
+#app .result-key { width: 8px; height: 8px; border-radius: 6px; background-color: var(--primary); }
+#app .slot-cards { grid-template-columns: repeat(12,minmax(0,1fr)); gap: 16px; margin: 0; padding: 16px 24px 24px; }
+#app .slot-card { grid-column: span 4; min-width: 0; gap: 16px; }
+#app .slot-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+#app .slot-card-top h3 { margin: 0 0 4px; }
+#app .slot-status { display: inline-block; flex: 0 0 auto; border-radius: 6px; font-size: 12px; padding: 2px 8px; color: var(--primary); background: var(--primary-tint); border: 1px solid var(--primary-edge); }
+#app .slot-status-full { color: var(--muted); background: var(--inset); border-color: var(--line); }
+#app .slot-time { display: flex; gap: 8px; align-items: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+#app .slot-time svg { width: 16px; height: 16px; color: var(--muted); }
+#app .slot-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
+#app .slot-card-foot button { margin: 0; }
+#app .slot-card-foot strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+#app .slot-empty { grid-column: 1/-1; padding: 16px; margin: 0; border-radius: 6px; border: 1px dashed var(--line); }
+#app .clinic-panel-heading { justify-content: space-between; align-items: center; margin-bottom: 16px; }
+#app .clinic-role { flex: 0 0 auto; font-size: 12px; border-radius: 6px; padding: 4px 8px; color: var(--primary); border: 1px solid var(--primary-edge); background: var(--primary-tint); }
+#app .outpatient .op-tip {
+  padding: 0; border: 0; background: transparent; color: var(--text);
+  font-size: 12px; margin: 0 0 16px;
+}
+#app .outpatient .op-query { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 8px; margin: 0 0 24px; }
+#app .outpatient .op-query label { min-width: 0; grid-column: span 6; }
+#app .outpatient .op-query label input { width: 100%; }
+#app .outpatient .op-query button { grid-column: span 3; }
+#app .outpatient .op-query button[type="button"] { border-color: var(--control-line); color: var(--text); }
+#app .outpatient .op-split { grid-template-columns: repeat(12,minmax(0,1fr)); gap: 16px; }
+#app .outpatient .op-split > section:first-child {
+  grid-column: span 4; padding: 16px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--inset); align-self: start;
+}
+#app .outpatient .op-split > section:last-child { grid-column: span 8; }
+#app .queue-side h3 { display: flex; gap: 8px; align-items: center; }
+#app .outpatient .queue-side .op-tile {
+  position: relative; display: grid; grid-template-columns: 1fr auto;
+  gap: 0 8px; align-items: center; padding: 16px; margin: 8px 0 0;
+}
+#app .outpatient .queue-side .op-tile:last-child { margin-bottom: 0; }
+#app .outpatient .queue-side .op-state { grid-column: 1/-1; justify-self: start; }
+#app .outpatient .queue-side .op-tile strong,
+#app .outpatient .queue-side .op-tile small { grid-column: 1; }
+#app .outpatient .queue-side .op-tile button {
+  font-size: 12px; padding: 4px 8px; min-height: 32px; margin: 0;
+  grid-area: 2/2/4/3;
+}
+#app .outpatient .queue-side .op-tile.queue-selected {
+  border-color: var(--primary); background: var(--selected); box-shadow: inset 3px 0 0 var(--primary);
+}
+#app .outpatient .queue-side .queue-selected button { color: var(--text); border-color: var(--control-line); }
+#app .outpatient .op-detail { padding: 16px; }
+#app .outpatient .op-detail h3 { margin-top: 8px; font-size: 16px; }
+#app .outpatient .op-detail .op-state { margin-bottom: 0; }
+#app .outpatient .op-detail textarea { min-height: 64px; }
+@media (max-width: 950px) {
+  #app .bar { gap: 16px; }
+  #app header nav { gap: 8px; }
+  #app .slot-card { grid-column: span 6; }
+}
+@media (max-width: 680px) {
+  #app .bar { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "brand user" "nav nav"; gap: 0 8px; padding: 8px 0 0; }
+  #app .brand { grid-area: brand; }
+  #app .user { grid-area: user; flex-wrap: nowrap; }
+  #app header nav { grid-area: nav; min-height: 40px; margin-top: 8px; }
+  #app header nav button { min-height: 40px; padding: 8px; }
+  #app .user .ghost { padding-inline: 8px; font-size: 12px; min-height: 32px; }
+  #app .desk-menu summary { font-size: 12px; padding-inline: 4px; }
+  #app .desk-popover { position: fixed; right: 12px; top: 48px; }
+  #app .page-intro { align-items: flex-start; margin: 16px 0 24px; gap: 8px; }
+  #app .page-intro .lead { font-size: 12px; }
+  #app .ai-gateway { font-size: 12px; padding-inline: 8px; gap: 4px; }
+  #app .slot-panel { padding: 0; }
+  #app .slot-heading { padding-inline: 16px; }
+  #app .slot-filters { padding: 16px; gap: 16px; }
+  #app .slot-filters > label:not(.check) { grid-column: span 6; min-width: 0; }
+  #app .slot-filters > button { grid-column: span 6; }
+  #app .slot-filters :is(select,input) { font-size: 14px; }
+  #app .slot-cards { padding: 16px; }
+  #app .slot-card { grid-column: 1/-1; gap: 8px; }
+  #app .slot-card-foot { padding-top: 8px; }
+  #app .outpatient .op-query label { grid-column: 1/-1; }
+  #app .outpatient .op-query button { grid-column: span 6; }
+  #app .outpatient .op-split > section:first-child,
+  #app .outpatient .op-split > section:last-child { grid-column: 1/-1; }
+  #app .semantic-panel { scroll-margin-top: 112px; }
+}
+
+/* V4: asymmetric bento layout. The styling of a time slot is never a clinical recommendation. */
+@font-face {
+  font-family: "Clinic Editorial";
+  src: url("/fonts/clinic-editorial-sc.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+#app { --editorial: "Clinic Editorial", "Noto Serif CJK SC", "Songti SC", SimSun, serif; }
+#app :is(.brand strong,h1,h2,h3) {
+  font-family: var(--editorial);
+  font-weight: 400;
+}
+#app .brand strong {font-size:20px; letter-spacing:.025em;}
+#app .page-intro {margin:24px 0; min-height:auto; align-items:center;}
+#app .page-intro h1 {font-family:var(--editorial);font-size:20px; line-height:1.45; margin:4px 0;letter-spacing:.04em;}
+#app .folio {display:flex;align-items:center;gap:8px;color:var(--muted);font:500 12px/16px Arial,"Noto Sans CJK SC",sans-serif;letter-spacing:.09em;}
+#app .folio i {width:14px;height:2px;flex:none;background:currentColor;}
+#app .folio span {opacity:.75;}
+#app .folio.inverse {color:white;}
+#app .patient-bento {display:grid;grid-template-columns:repeat(12,minmax(0,1fr)); gap:24px;align-items:start;margin-bottom:24px;}
+#app .patient-bento .booking-block {grid-column:span 8;margin:0;overflow:hidden;border:0;min-width:0;background:white;}
+#app .bento-rail {grid-column:span 4;min-width:0; display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start;}
+#app .tile {min-width:0;border:1px solid var(--line);border-radius:6px;padding:16px;background:white;}
+#app .hero-band, #app .chart-bar {
+  background:var(--text);color:white;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:16px 24px;min-height:100px;
+}
+#app .hero-band h2, #app .chart-bar h3 {color:white;font: 400 20px/1.5 var(--editorial);letter-spacing:.045em;margin:8px 0 0;}
+#app .hero-band p {color:white;margin:2px 0 0;font-size:12px;}
+#app .booking-block .slot-filters {padding:16px 24px;margin:0;gap:16px;}
+#app .slot-filters .extra-filters {grid-column:span 9;padding:0;border:0;align-self:center;}
+#app .extra-filters > summary {min-height:36px;display:flex;align-items:center;gap:8px;padding:4px 0;width:fit-content;list-style:none;color:var(--primary);}
+#app .extra-filters summary::-webkit-details-marker,#app .semantic-panel summary::-webkit-details-marker {display:none;}
+#app .extra-filters > summary::before {content:"+";font-size:16px;width:16px;text-align:center;}
+#app .extra-filters[open] > summary::before {content:"−";}
+#app .extra-filters[open] > summary {margin:0 0 8px;}
+#app .extra-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;}
+#app .extra-fields label:not(.check) {min-width:0;}
+#app .booking-block .slot-results {border-radius:0;border-top:1px solid var(--line);background:var(--inset);}
+#app .booking-block .slot-heading {padding:16px 24px 0;}
+#app .booking-block .slot-heading h2 {font:400 16px/24px var(--editorial);}
+#app .booking-block .slot-heading .result-count,#app .queue-side .result-count{font-family:Arial,sans-serif;}
+#app .booking-block .slot-cards {display:grid;grid-template-columns:minmax(0,1fr);padding:16px 24px 24px;gap:8px;}
+#app .booking-block .slot-card {
+  grid-column:auto;display:grid;grid-template-columns:minmax(122px,1.15fr) minmax(108px,1fr) auto minmax(142px,1fr);
+  grid-template-areas:"doc time status action";padding:12px 16px;gap:8px 12px;align-items:center;min-width:0;
+}
+#app .booking-block .slot-card-top {grid-area:doc;min-width:0;}
+#app .booking-block .slot-card h3 {font-family:inherit;font-weight:600;font-size:14px;line-height:20px;}
+#app .booking-block .slot-status {grid-area:status;justify-self:end;white-space:nowrap;}
+#app .booking-block .slot-time {grid-area:time;gap:4px;white-space:nowrap;font-size:14px;}
+#app .booking-block .slot-time svg {width:14px;height:14px;}
+#app .booking-block .slot-card-foot {grid-area:action;display:flex;justify-content:space-between;gap:8px;border:0;padding:0;}
+#app .booking-block .slot-card-foot button {align-self:center;white-space:nowrap;padding:4px 8px;min-height:36px;}
+#app .tile h2 {margin:8px 0;letter-spacing:.025em;font-size:16px;}
+#app .ai-card {background:var(--selected);border-color:var(--primary-edge);padding:16px 20px;}
+#app .ai-card h2 {font-size:20px;}
+#app .my-record-card p {font-size:14px;margin:0;}
+#app .ai-card .semantic-panel {border:0;padding:0;scroll-margin-top:100px;}
+#app .semantic-panel > .semantic-trigger {display:inline-flex;align-items:center;gap:12px;justify-content:space-between;min-height:36px;padding:4px 12px;
+  border:1px solid var(--control-line);border-radius:6px;background:white;color:var(--primary);list-style:none;}
+#app .semantic-panel > .semantic-trigger:hover {background:var(--primary-tint);border-color:var(--primary);}
+#app .semantic-panel:not([open]) .when-open,#app .semantic-panel[open] .when-shut {display:none;}
+#app .ai-card .semantic-panel[open] {margin-top:8px;}
+#app .ai-card .semantic-panel[open] > summary {margin:0 0 8px;}
+#app .ai-card .semantic-panel form.fields {margin:16px 0;display:flex;align-items:flex-start;gap:8px;}
+#app .ai-card .semantic-panel form.fields label {flex:1 1 100%;min-width:0;}
+#app .ai-card .semantic-panel form.fields input {width:100%;}
+#app .ai-card .semantic-panel .sub {background:white;}
+#app .ai-card .semantic-panel form.fields > button:not(.ghost) {background:white;border-color:var(--primary);color:var(--primary);}
+#app .tools-card {padding-bottom:8px;}
+#app .tools-card > details {padding:0;border-top:1px solid var(--line);}
+#app .tools-card > details > summary {padding:8px 0;margin:0;min-height:36px;line-height:20px;font-weight:500;}
+#app .tools-card details[open] > summary {margin:0;}
+#app .tools-card .fields {margin:8px 0;gap:8px;}
+#app .tools-card .fields label, #app .tools-card .fields input {max-width:100%;}
+#app .my-record-card {background:var(--inset);}
+#app .my-record-card .rail-link {display:inline-flex;gap:8px;align-items:center;padding:4px 0;border-color:transparent;background:transparent;}
+#app .rail-link:hover {text-decoration:underline;}
+#app .page-intro > .mobile-ai {display:none;}
+/* The clinical desk is not a patient marketing page: utility lives in a narrow rail, the chart owns the wide panel. */
+#app .outpatient {background:transparent;border:0;padding:0;box-shadow:none;}
+#app .outpatient .op-split {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:start;gap:24px;}
+#app .outpatient .op-split .op-rail {grid-column:span 4;min-width:0;display:grid;gap:24px;align-items:start;grid-template-columns:minmax(0,1fr);}
+#app .outpatient .op-split > .clinic-detail-side {grid-column:span 8;min-width:0;padding:0;border:0;}
+#app .outpatient .desk-context {background:var(--selected);border-color:var(--primary-edge);}
+#app .desk-context .clinic-panel-heading {margin:8px 0;gap:16px;}
+#app .desk-context .clinic-panel-heading h2 {font-size:16px;margin:0 0 4px;}
+#app .desk-context .clinic-role {display:none;}
+#app .outpatient .desk-context .op-tip {margin:0;color:var(--muted);font-size:12px;}
+#app .outpatient .queue-side {border:1px solid var(--line);background:var(--inset);padding:16px;border-radius:6px;}
+#app .outpatient .queue-side > h3 {margin:8px 0 4px;font-size:16px;}
+#app .outpatient .queue-side > .meta {margin:0;}
+#app .outpatient .op-query {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0;gap:8px;}
+#app .outpatient .op-query label {grid-column:1/-1;min-width:0;}
+#app .outpatient .op-query label input {min-width:0;}
+#app .outpatient .op-query button {grid-column:auto;font-size:12px;min-height:32px;padding:4px 8px;white-space:nowrap;}
+#app .outpatient .queue-side .op-tile {padding:8px 12px;}
+#app .outpatient .queue-side .op-state {margin-bottom:4px;}
+#app .outpatient .op-detail {border:0;overflow:hidden;padding:0 24px 24px;}
+#app .outpatient .chart-bar {margin:0 -24px 16px;min-height:88px;}
+#app .outpatient .chart-bar h3 {margin:4px 0 0;font-size:20px;}
+#app .outpatient .chart-bar .op-state {background:white;color:var(--primary);border-color:white;padding:2px 8px;}
+#app .outpatient .detail-strips {display:grid;grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin:16px 0;}
+#app .identity-box,#app .charge-box {background:var(--inset);padding:16px;border:1px solid var(--line);border-radius:6px;}
+#app .detail-strips b {font-size:16px;}
+#app .strip-label {font-size:12px;color:var(--muted);margin:0 0 4px;}
+#app .detail-strips p {margin:8px 0 0;font-size:12px;}
+#app .outpatient .main-chart {padding:16px 0;border-block:1px solid var(--line);}
+#app .outpatient .main-chart label {font-size:16px;font-family:var(--editorial);}
+#app .outpatient .main-chart textarea {font-family:-apple-system,"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:14px;min-height:80px;margin:8px 0;}
+#app .clinic-detail-side > p.sub {border-color:var(--line);border-radius:6px;background:white;margin:0;padding:24px;}
+@media (max-width:1100px) and (min-width:821px) {
+  #app .booking-block .slot-card {grid-template-columns:1fr auto;grid-template-areas:"doc status" "time action";}
+  #app .booking-block .slot-card-foot {gap:16px;}
+}
+@media (max-width:820px) {
+  #app .patient-bento .booking-block,#app .bento-rail {grid-column:1/-1;}
+  #app .bento-rail {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+  #app .bento-rail .ai-card {grid-column:1/-1;}
+  #app .outpatient .op-split .op-rail,#app .outpatient .op-split > .clinic-detail-side {grid-column:1/-1;}
+  #app .outpatient .op-rail {gap:16px;}
+  #app .page-intro > .mobile-ai {display:inline-flex;}
+}
+@media (max-width:680px) {
+  #app .page-intro {margin:16px 0;gap:8px;}
+  #app .page-intro .folio {font-size:12px;}
+  #app .page-intro .lead {font-size:12px;}
+  #app .brand strong {font-size:16px;}
+  #app .patient-bento {gap:16px;}
+  #app .hero-band,#app .chart-bar {min-height:80px;padding:16px;}
+  #app .hero-band h2 {margin:4px 0 0;}
+  #app .booking-block .slot-filters {padding:16px;gap:8px 16px;}
+  #app .slot-filters > label:not(.check) {grid-column:span 6;}
+  #app .slot-filters .extra-filters {grid-column:span 7;min-width:0;}
+  #app .slot-filters .extra-filters small {display:none;}
+  #app .slot-filters .extra-filters[open] {grid-column:1/-1;}
+  #app .extra-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  #app .slot-filters > button {grid-column:span 5;}
+  #app .booking-block .slot-heading {padding:16px 16px 0;}
+  #app .booking-block .slot-heading p {max-width:48%;text-align:right;}
+  #app .booking-block .slot-cards {padding:8px 16px 16px;}
+  #app .booking-block .slot-card {grid-template-columns:1fr auto;grid-template-areas:"doc status" "time action";padding:8px 12px;gap:8px;}
+  #app .booking-block .slot-card-foot {gap:8px;}
+  #app .booking-block .slot-card-foot button {font-size:12px;min-height:32px;}
+  #app .booking-block .slot-time {font-size:14px;}
+  #app .bento-rail {gap:8px;}
+  #app .tile {padding:16px;}
+  #app .tools-card .folio,#app .my-record-card .folio {gap:4px;}
+  #app .tile .folio i {width:8px;}
+  #app .my-record-card p {font-size:12px;}
+  #app .ai-card .semantic-panel {scroll-margin-top:120px;}
+  #app .outpatient .op-detail {padding:0 16px 16px;}
+  #app .outpatient .chart-bar {margin:0 -16px 16px;}
+  #app .outpatient .detail-strips {gap:8px;}
+  #app .identity-box,#app .charge-box {padding:8px;}
+}
+@media (max-width:460px) {
+  #app .extra-fields {grid-template-columns:1fr;}
+  #app .bento-rail:has(.tools-card details[open]) .tools-card,#app .bento-rail:has(#alternatives) .tools-card {grid-column:1/-1;}
+}

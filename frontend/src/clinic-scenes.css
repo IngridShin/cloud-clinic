@@ -1,0 +1,154 @@
+/* Appointment-specific forms and schedule rows. The shared frosted surface lives in system-polish.css. */
+#app .booking-room { margin:0 0 24px; padding-top:24px; gap:12px; }
+#app .booking-room .booking-block { grid-column:1/-1; overflow:visible; border:0; box-shadow:none; }
+#app .booking-room .booking-support-strip {
+  grid-column:1/-1; min-width:0; display:flex; align-items:flex-start; justify-content:space-between;
+  gap:8px 16px; padding:8px 16px; background:#fff; border-radius:6px; border:1px solid var(--line);
+}
+#app .booking-section-head {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  padding:16px 0; margin:0 24px; border-bottom:1px solid var(--line);
+}
+#app .booking-section-head h1 { font:700 20px/28px var(--ui-sans); margin:0; color:var(--text); }
+#app .booking-section-head p { font-size:14px; color:var(--muted); margin:0; }
+#app .booking-person { display:flex; align-items:center; gap:8px; min-width:0; }
+#app .booking-person label { color:var(--text); font-size:14px; font-weight:650; flex:none; }
+#app .booking-person select {
+  width:auto; min-width:0; max-width:216px; min-height:40px; font-size:14px;
+  border-color:var(--control-line); color:var(--text); background:var(--inset); padding-inline:8px;
+}
+#app .booking-person select:hover { border-color:var(--primary); }
+#app .booking-room .slot-filters { padding:16px 24px; gap:8px 16px; }
+#app .booking-room .slot-filters > label, #app .booking-department { grid-column:span 3; min-width:0; }
+#app .booking-department { display:grid; align-content:end; gap:8px; }
+#app .booking-field-head { display:flex; justify-content:space-between; align-items:center; gap:4px; min-width:0; }
+#app .booking-date .booking-field-head > span { font-size:12px; color:var(--muted); white-space:nowrap; }
+#app .booking-room .booking-field-head .booking-ai-entry {
+  font-size:12px; color:var(--primary); background:transparent; border:0; margin:0;
+  align-self:start; min-height:32px; padding:0 2px; white-space:nowrap; line-height:20px;
+}
+#app .booking-room .booking-field-head .booking-ai-entry:hover { text-decoration:underline; background:var(--primary-tint); }
+#app .booking-room .booking-semantic {
+  margin:0 24px 16px; padding:12px 16px; border:1px solid var(--primary-edge);
+  border-radius:6px; background:var(--inset); scroll-margin-top:88px;
+}
+#app .booking-room .booking-semantic:not([open]) { display:none; }
+#app .booking-room .booking-semantic > summary {
+  display:inline-flex; padding:4px 0; min-height:32px; background:transparent; border:0; margin:0 0 8px;
+}
+#app .booking-room .booking-semantic > summary:hover { text-decoration:underline; background:transparent; }
+#app .booking-room .booking-semantic > p { color:var(--muted); font-size:12px; margin:0; }
+#app .booking-room .booking-semantic .fields { margin:8px 0 12px; gap:8px; }
+#app .booking-room .booking-semantic .fields > label { flex:1 1 280px; min-width:0; }
+#app .booking-room .booking-semantic .sub { background:#fff; border:1px solid var(--line); border-radius:6px; }
+#app .booking-room .booking-semantic > button { margin-top:8px; }
+#app .booking-room .booking-block .slot-results { border:0; border-top:1px solid var(--line); border-radius:0 0 6px 6px; background:#fff; }
+#app .booking-room .booking-block .slot-heading { padding:12px 24px; }
+#app .booking-room .booking-block .slot-heading h2, #app .booking-room .tile > h2 { font:700 16px/24px var(--ui-sans); margin:0; }
+#app .booking-room .slot-heading .result-count { padding:0 6px; background:var(--primary-tint); border:0; }
+#app .booking-room .slot-cards { padding:0 24px 8px; gap:0; margin-top:0; }
+#app .booking-room {
+  --slot-grid:minmax(90px,1.04fr) minmax(64px,.7fr) minmax(152px,1.45fr) minmax(46px,auto) minmax(138px,1.25fr);
+}
+#app .booking-room .slot-col-head, #app .booking-room .booking-block .slot-card {
+  grid-template-columns:var(--slot-grid); gap:8px;
+}
+#app .booking-room .slot-col-head {
+  display:grid; margin:0 24px; padding:6px 8px; color:var(--muted); background:var(--inset); font-size:12px;
+}
+#app .booking-room .slot-col-head > span:nth-child(4) { text-align:right; min-width:46px; }
+#app .booking-room .booking-block .slot-card {
+  grid-template-areas:"doc campus time status action"; background:transparent; border:0; border-radius:0;
+  border-bottom:1px solid var(--line); box-shadow:none; padding:12px 8px;
+}
+#app .booking-room .booking-block .slot-card:last-child { border-bottom:0; }
+#app .booking-room .booking-block .slot-card:hover { background:var(--inset); }
+#app .booking-room .slot-provider { min-width:0; overflow-wrap:anywhere; }
+#app .booking-room .slot-visit { display:contents; }
+#app .booking-room .slot-campus { grid-area:campus; min-width:0; font-size:14px; font-weight:650; overflow-wrap:anywhere; }
+#app .booking-room .slot-status { padding:2px 6px; border:0; background:var(--primary-tint); font-weight:600; }
+#app .booking-room .slot-status-full { background:var(--inset); color:var(--muted); }
+#app .booking-room .slot-time { min-width:0; font-size:14px; }
+#app .booking-room .slot-time svg { flex:none; }
+#app .booking-room .slot-time time { font-weight:600; white-space:normal; }
+#app .booking-room .slot-card-foot { min-width:0; gap:6px; }
+#app .booking-room .booking-support-strip .tools-card {
+  display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:flex-start; gap:4px 12px;
+  padding:0; margin:0; background:transparent; border:0; box-shadow:none;
+}
+#app .booking-room .booking-support-strip .tools-card > h2 {
+  display:flex; align-items:center; min-height:40px; color:var(--muted);
+  font:700 12px/20px var(--ui-sans); margin:0;
+}
+#app .booking-room .booking-support-strip .tools-card > details { border:0; padding:0; margin:0; min-width:0; }
+#app .booking-room .booking-support-strip .tools-card > details > summary { margin:0; padding:8px; min-height:40px; border-radius:6px; }
+#app .booking-room .booking-support-strip .tools-card > details > summary:hover { background:var(--primary-tint); color:var(--primary); }
+#app .booking-room .booking-support-strip .tools-card > :is(details[open],.alternatives-card,.notice) {
+  flex:0 1 100%; width:100%;
+}
+#app .booking-room .booking-support-strip .tools-card > :is(details[open],.alternatives-card) {
+  border-top:1px solid var(--line); padding-top:8px;
+}
+#app .booking-room .my-record-card { flex:none; padding:0; border:0; box-shadow:none; }
+#app .booking-room .my-record-card .rail-link { display:flex; min-height:40px; padding:4px 8px; gap:8px; }
+#app .booking-room .alternatives-card { scroll-margin-top:96px; }
+#app .booking-room .alternatives-card :is(p,.fields label,.sub) { overflow-wrap:anywhere; }
+#app .booking-room .slot-empty { margin-top:4px; color:var(--muted); }
+@media(max-width:700px) {
+  #app .booking-room { padding-top:12px; gap:16px; }
+  #app .booking-section-head { padding:12px 0; margin:0 16px; display:grid; gap:8px; }
+  #app .booking-section-head p { font-size:12px; }
+  #app .booking-person { width:100%; justify-content:space-between; }
+  #app .booking-person select { max-width:calc(100% - 82px); }
+  #app .booking-room .slot-filters { padding:12px 16px; gap:8px 12px; }
+  #app .booking-room .slot-filters > label, #app .booking-department { grid-column:span 6; }
+  #app .booking-room .slot-filters > label, #app .booking-department { gap:4px; }
+  #app .booking-room .booking-semantic { margin:0 16px 12px; }
+  #app .booking-room .booking-block .slot-heading { padding:12px 16px 8px; }
+  #app .booking-room .slot-cards { padding:0 16px 8px; }
+  #app .booking-room .slot-col-head { display:none; }
+  #app .booking-room .booking-block .slot-card {
+    grid-template-columns:minmax(0,1fr) max-content;
+    grid-template-areas:"doc status" "visit visit" "action action";
+    padding:8px 0; gap:4px 8px;
+  }
+  #app .booking-room .slot-card-top { display:block; min-width:0; }
+  #app .booking-room .slot-provider { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 8px; min-width:0; }
+  #app .booking-room .slot-provider h3 { margin:0; }
+  #app .booking-room .slot-provider .meta { min-width:0; font-size:12px; }
+  #app .booking-room .slot-visit { display:flex; flex-wrap:wrap; grid-area:visit; align-items:baseline; gap:0 8px; min-width:0; }
+  #app .booking-room .slot-campus { font-size:14px; color:var(--primary); }
+  #app .booking-room .slot-time { font-size:12px; white-space:normal; }
+  #app .booking-room .slot-card-foot { justify-content:space-between; gap:8px; }
+  #app .booking-room .slot-card-foot button { font-size:14px; min-height:40px; }
+  #app .booking-room .booking-support-strip { flex-wrap:wrap; padding:8px 12px; gap:4px; }
+  #app .booking-room .booking-support-strip .tools-card { flex:0 1 100%; gap:0 8px; }
+  #app .booking-room .booking-support-strip .tools-card > h2 { width:100%; padding-inline:4px; min-height:24px; }
+  #app .booking-room .booking-support-strip .tools-card > details > summary { padding-inline:4px; font-size:12px; }
+  #app .booking-room .booking-support-strip .my-record-card { flex:0 1 100%; border-top:1px solid var(--line); }
+  #app .booking-room .booking-support-strip .rail-link { width:100%; justify-content:space-between; }
+}
+/* The global form minimum must not consume the contextual entry’s column. */
+#app .booking-room .booking-field-head > label { min-width:0; flex:none; }
+#app .booking-room .booking-ai-entry { max-width:100%; }
+#app .booking-room .booking-date .native-date { display:block; position:relative; }
+#app .booking-room .booking-date .native-date-display { display:none; }
+@supports selector(input::-webkit-datetime-edit) and selector(:has(*)) {
+  #app .booking-date .native-date:has(.native-date-display):not(:focus-within) input::-webkit-datetime-edit {
+    color:transparent;
+  }
+  #app .booking-room .booking-date .native-date:not(:focus-within) .native-date-display {
+    display:block; pointer-events:none; position:absolute; top:50%; transform:translateY(-50%);
+    inset-inline:12px 32px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    color:var(--text); font-size:14px; font-weight:400;
+  }
+}
+@media(max-width:360px) {
+  #app .booking-room .booking-date .native-date:not(:focus-within) .native-date-display {
+    font-size:12px; inset-inline-start:8px; inset-inline-end:25px;
+  }
+}
+@media print, (forced-colors:active) {
+  #app .booking-room .booking-date .native-date:not(:focus-within) .native-date-display { display:none; }
+  #app .booking-date .native-date:has(.native-date-display):not(:focus-within) input::-webkit-datetime-edit { color:CanvasText; }
+}
