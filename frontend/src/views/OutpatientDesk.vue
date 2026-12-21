@@ -404,7 +404,7 @@ onMounted(() => run(queue));
             :aria-current="currentRow(x) ? 'true' : undefined" aria-controls="cw-detail"
             @click="run(() => pickAndShow(x))"
           >
-            {{ isExecutor ? "查看单据" : "打开就诊" }}
+            {{ role === "CASHIER" ? "查看收费详情" : isExecutor ? "查看单据" : "打开就诊" }}
           </button>
         </article>
       </section>
