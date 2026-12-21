@@ -1,4 +1,6 @@
 -- Fictional catalog; demo identities and BCrypt hashes are initialized from CLINIC_DEMO_PASSWORD by Spring.
+-- Seed files may be imported in a separate client session.
+SET NAMES utf8mb4;
 SET time_zone='+00:00';
 -- 以下院区、科室、医生和费用均为虚构教学数据；账号在应用启动时建立，并非真实医院资料。
 INSERT INTO campus VALUES('east','东院区'),('west','西院区');
