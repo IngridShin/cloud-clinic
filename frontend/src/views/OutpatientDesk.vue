@@ -11,7 +11,7 @@ const roles = {
   DOCTOR: "门诊接诊",
   EXAM: "检查执行",
   LAB: "检验执行",
-  PROCEDURE: "处置执行",
+  PROCEDURE: "门诊治疗",
   PHARMACY: "药房发药",
 };
 const types = {
@@ -247,7 +247,7 @@ const display = {
   DOCTOR: {queue:"接诊队列", subject:"就诊", task:"选择就诊查看记录", step:"从本医生的已收费就诊中选择记录，再填写门诊记录、签发单据或查看回传结果。"},
   EXAM: {queue:"检查单队列", subject:"单据", task:"选择检查单", step:"核对就诊人与检查单，录入并回传本次检查结果。"},
   LAB: {queue:"检验单队列", subject:"单据", task:"选择检验单", step:"核对就诊人后，按单据逐项录入检验值、单位及结果。"},
-  PROCEDURE: {queue:"处置单队列", subject:"单据", task:"选择处置单", step:"核对就诊人与处置项目，登记本次处置执行情况。"},
+  PROCEDURE: {queue:"处置单队列", subject:"单据", task:"选择处置单", step:"核对就诊人和处置单，执行换药、注射等治疗处置医嘱，并登记结果。"},
   PHARMACY: {queue:"待办与已发处方", subject:"处方", task:"选择处方核对发药", step:"先核对就诊人，再对照签发明细复核药品、规格和数量。"},
 }[role];
 const detailRegion = ref(null), queueRegion = ref(null);

@@ -197,7 +197,7 @@ try:
             expect(tile).to_contain_text("已阅结果")
         order("PROCEDURE", "模拟处置丙")
         order("RX", "模拟处方丁")
-        executor("procedure", "处置", "模拟处置丙", "虚构处置登记", "登记处置执行")
+        executor("procedure", "处置岗（门诊治疗）", "模拟处置丙", "虚构处置登记", "登记处置执行")
         executor("pharmacy", "药房", "模拟处方丁", "虚构发药登记", "登记模拟发药")
         switch("doctor", "林医生接诊")
         open_visit(vid)

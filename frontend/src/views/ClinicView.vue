@@ -75,7 +75,7 @@ const desks = [
   ["doctor3", "秦医生接诊"],
   ["exam", "检查"],
   ["lab", "检验"],
-  ["procedure", "处置"],
+  ["procedure", "处置岗（门诊治疗）"],
   ["pharmacy", "药房"],
   ["admission", "东院区入院登记"],
   ["admission2", "西院区入院登记"],
@@ -112,7 +112,7 @@ const showBooking = computed(() => !clinical.value && (patientMember.value ? tab
 const patientSection = computed(() => tab() === "account" ? "people" : tab());
 const operatorLabels = {
   CASHIER: "挂号收费", DOCTOR: "门诊接诊", EXAM: "检查执行", LAB: "检验执行",
-  PROCEDURE: "处置执行", PHARMACY: "药房发药", ADMISSION: "入院登记", STAFF: "门诊配置",
+  PROCEDURE: "门诊治疗岗", PHARMACY: "药房发药", ADMISSION: "入院登记", STAFF: "门诊配置",
 };
 const operatorTitle = computed(() => operatorLabels[auth.user?.role] || "");
 const employeeView = computed(() => clinical.value || (auth.user?.role === "STAFF" && tab() === "admin"));
