@@ -597,23 +597,19 @@ onMounted(() => run(queue));
           </p>
           <form v-if="!chosen.doneAt" class="cw-exec-form" @submit.prevent="run(fulfill, 'execution')">
             <h3>{{ role==="PHARMACY" ? "发药复核" : "执行与回写" }}</h3>
-            <label
+            <label :class="{ 'cw-lab-patient': role === 'LAB' }"
               >复核就诊人编号<input required v-model="checkPid" maxlength="48"
             /></label>
-            <template v-if="role === 'LAB'"
-              ><div v-for="m in chosen.metrics" :key="m.code">
-                <label
-                  >{{ m.label }}数值<input
-                    required
-                    v-model="metricInputs[m.code].value"
-                    inputmode="decimal" /></label
-                ><label
-                  >{{ m.label }}单位<input
-                    required
-                    v-model="metricInputs[m.code].unit"
-                    :placeholder="m.unit"
-                /></label></div
-            ></template>
+            <template v-if="role === 'LAB'">
+              <div v-for="m in chosen.metrics" :key="m.code" class="cw-lab-metric-row">
+                <label>{{ m.label }}数值
+                  <input required v-model="metricInputs[m.code].value" inputmode="decimal" />
+                </label>
+                <label>{{ m.label }}单位
+                  <input required v-model="metricInputs[m.code].unit" :placeholder="m.unit" />
+                </label>
+              </div>
+            </template>
             <template v-if="role === 'PHARMACY'"
               ><label
                 >核验药品名称<input
@@ -746,6 +742,25 @@ onMounted(() => run(queue));
   }
   .op-query {
     display: grid;
+  }
+}
+/* 检验岗先核对身份：各指标另起一行，左填数值、右填该指标的单位。 */
+.cw-lab-metric-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: inherit;
+  align-items: end;
+}
+.cw-lab-metric-row > label {
+  min-width: 0;
+}
+@media (max-width: 440px) {
+  .cw-lab-patient {
+    grid-column: 1 / -1;
+  }
+  .cw-lab-metric-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
