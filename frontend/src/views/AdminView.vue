@@ -1,14 +1,17 @@
 <script setup>
 import { ref, reactive, onMounted, watch, computed, nextTick } from "vue";
+import { useRouter } from "vue-router";
 import ClinicalReport from "./ClinicalReport.vue";
 import { api, auth, day } from "../api/http";
 const p = defineProps(["campuses"]);
+const router = useRouter();
 const cat = ref({ departments: [], doctors: [], schedules: [] }),
   rules = ref([]),
   note = ref(""),
   busy = ref(false),
   ready = ref(false),
-  pending = ref(null);
+  pending = ref(null),
+  scheduleIssue = ref(null);
 const dep = reactive({
   id: "general",
   campusId: "east",
@@ -75,6 +78,7 @@ function fillDep(x) {
 }
 // 预览保存请求的副本而不是表单引用，避免用户后来修改字段，导致“确认”的内容与看到的摘要不同。
 function preview(path, method, body, summary) {
+  scheduleIssue.value = null;
   pending.value = {
     path,
     method,
@@ -85,10 +89,53 @@ function preview(path, method, body, summary) {
 }
 async function commit() {
   const p = pending.value;
-  await api(p.path, p.method, p.body);
+  if (!p || scheduleIssue.value) return;
+  const publishing = p.path === "/admin/schedules";
+  const scheduling = publishing || p.path.startsWith("/admin/schedules/");
+  try {
+    await api(p.path, p.method, p.body);
+  } catch (e) {
+    if (!scheduling) throw e;
+    // 已收到业务拒绝与没有收到可靠回执必须区分：后者可能已落库，不能提示重新发布。
+    const rejected = e.status >= 400 && e.status < 500 && e.status !== 408;
+    const help = {
+      SCHEDULE_OVERLAP: "若要增加同一时段的号源，请改选另一位医生；同一医生不能重复排班，即使在不同院区。",
+      CAPACITY_OCCUPIED: "这里填写总容量，不是剩余号数。已有预约或有效暂锁占用的号源不能删减。",
+      VERSION_CONFLICT: "请重新读取排班，在最新版本上修改。",
+    };
+    scheduleIssue.value = {
+      title: rejected ? "未保存" : "结果待核实",
+      detail: rejected ? [e.message, help[e.code]].filter(Boolean).join(" ")
+        : publishing
+          ? "未取得可靠的发布回执。请先到「公开查询」按科室、院区、日期和医生查号，核对时段，不要重复提交。"
+          : "未取得可靠的保存回执。请先重新读取这条排班，核对当前容量、状态或版本，不要重复提交。",
+    };
+    return;
+  }
   pending.value = null;
+  const saved = publishing
+    ? doctorLabel(p.body.doctorId) + "的排班已发布。若要在同一时段增加另一位医生，保留日期和时间，改选医生后再预览。"
+    : "变更已保存并记录操作人。";
+  try {
+    await reload();
+    note.value = saved;
+  } catch (e) {
+    // 写入已成功，目录读取失败不可当成发布失败再提交。
+    note.value = saved + " 目录未能刷新，请重新载入页面核对。";
+  }
+}
+async function backFromScheduleIssue() {
+  const unknown = scheduleIssue.value?.title === "结果待核实";
+  const newSchedule = pending.value?.path === "/admin/schedules";
+  scheduleIssue.value = null;
+  pending.value = null;
+  if (unknown && newSchedule) {
+    await router.push("/");
+    return;
+  }
+  if (unknown) currentSection.value = "adjust";
   await reload();
-  note.value = "变更已保存并记录操作人。";
+  note.value = unknown ? "已重新读取，请核对这条排班的当前值。" : "原表单已保留。修改后请重新预览。";
 }
 function createSchedule() {
   const f = sc;
@@ -263,8 +310,9 @@ onMounted(bootstrap);
               <p class="admin-overline">复核并确认</p>
               <h2 id="admin-review-title">核对{{ objectLabel(pending.path) }}</h2>
             </div>
-            <span class="admin-status">待确认</span>
+            <span class="admin-status">{{ scheduleIssue?.title || "待确认" }}</span>
           </div>
+          <p v-if="scheduleIssue" role="alert" class="admin-state"><strong>{{ scheduleIssue.title }}：</strong>{{ scheduleIssue.detail }}</p>
           <p v-if="reviewSubject" class="admin-review-subject">{{ reviewSubject }}</p>
           <p v-if="pending.path.includes('/rules/') && pending.path.endsWith('/publish')">{{ pending.summary }}</p>
           <dl class="admin-definition">
@@ -274,8 +322,13 @@ onMounted(bootstrap);
             <summary>查看提交字段</summary><pre>{{ JSON.stringify(pending.body, null, 2) }}</pre>
           </details>
           <div class="admin-actions">
-            <button class="ghost" @click="pending = null; note = '已放弃本次预览，未保存。'">放弃修改</button>
-            <button class="admin-primary" :disabled="busy" @click="run(commit)">确认保存变更</button>
+            <button v-if="scheduleIssue" class="ghost" :disabled="busy" @click="run(backFromScheduleIssue)">
+              {{ scheduleIssue.title === "结果待核实" ? "前往核对排班" : "返回修改" }}
+            </button>
+            <template v-else>
+              <button class="ghost" :disabled="busy" @click="pending = null; note = '已放弃本次预览，未保存。'">放弃修改</button>
+              <button class="admin-primary" :disabled="busy" @click="run(commit)">确认保存变更</button>
+            </template>
           </div>
         </section>
 
@@ -464,11 +517,12 @@ onMounted(bootstrap);
             <form class="admin-editor" @submit.prevent="createSchedule">
               <fieldset class="admin-fieldset">
                 <legend>医生、院区与日期</legend>
+                <p class="admin-caption">每次发布一位医生的排班。同一院区、同一时段可安排多位医生，分别设置号源容量。</p>
                 <p id="admin-schedule-date-note" class="admin-caption">排班日期：<strong>{{ displayDay(sc.date) || "未选择" }}</strong>。时间均为北京时间。</p>
                 <div class="fields admin-fields">
                   <label>
                     医生
-                    <select v-model="sc.doctorId" aria-label="医生">
+                    <select required v-model="sc.doctorId" aria-label="医生">
                       <option v-for="d in cat.doctors" :key="d.doctorId" :value="d.doctorId">{{ d.name }}</option>
                     </select>
                   </label>
@@ -535,7 +589,7 @@ onMounted(bootstrap);
                       <option value="cut">退改截止</option>
                     </select>
                   </label>
-                  <label v-if="change.mode === 'capacity'">新容量<input type="number" min="1" required v-model="change.capacity" /></label>
+                  <label v-if="change.mode === 'capacity'">新容量<input type="number" min="1" required v-model="change.capacity" aria-describedby="admin-capacity-note" /></label>
                   <label v-else-if="change.mode === 'guide'">完整指引<input v-model="change.value" placeholder="留空清除，恢复默认" /></label>
                   <label v-else-if="change.mode === 'cut'">新的两项截止<input type="datetime-local" required v-model="change.cut" /></label>
                   <label v-else>
@@ -547,6 +601,7 @@ onMounted(bootstrap);
                   </label>
                 </div>
               </fieldset>
+              <p v-if="change.mode === 'capacity'" id="admin-capacity-note" class="admin-caption">新容量是本时段的总号数，不是余号；已预约及有效暂锁的号源仍占用容量。</p>
               <div class="admin-editor-actions"><span>预览将保留当前排班版本。</span><button class="admin-preview">预览排班调整</button></div>
             </form>
           </section>
