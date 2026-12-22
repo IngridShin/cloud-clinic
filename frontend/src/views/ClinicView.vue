@@ -168,6 +168,37 @@ function syncSemantic(e) {
   if (!semanticExpanded.value && document.activeElement === document.body)
     document.getElementById("booking-semantic-entry")?.focus({preventScroll:true});
 }
+const appointmentIdNode = ref(null), copyMessage = ref("");
+watch(() => detail.value?.appointmentId, () => { copyMessage.value = ""; });
+
+// 只复制这张卡的原始编号，不附带患者信息；复制本身不会触发预约或报到请求。
+async function copyAppointmentId() {
+  const node = appointmentIdNode.value;
+  if (!node || !detail.value) return;
+  const id = detail.value.appointmentId;
+  copyMessage.value = "";
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(id);
+      if (appointmentIdNode.value === node) copyMessage.value = "已复制预约编号";
+      return;
+    } catch {
+      // 被浏览器拒绝时不显示成功，改为选中完整编号供手动复制。
+    }
+  }
+  // 用户可能已切到另一张报到卡，旧请求不能选中新卡内容或覆盖新卡提示。
+  if (appointmentIdNode.value !== node) return;
+  const selection = window.getSelection();
+  if (selection) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    copyMessage.value = "未能自动复制。编号已选中，请手动复制。";
+  } else {
+    copyMessage.value = "未能自动复制，请选中完整预约编号后手动复制。";
+  }
+}
 async function inspectAppointment(id) {
   await opened(id);
   await focusStage("arrival-card-title");
@@ -667,7 +698,16 @@ onMounted(() => run(init));
           <div><dt>出诊医生</dt><dd>{{ detail.slot.doctorName }}</dd></div>
           <div><dt>就诊时间（北京时间）</dt><dd><time :datetime="detail.slot.startsAt">{{ displayVisitTime(detail.slot.startsAt) }}</time></dd></div>
           <div><dt>就诊人编号</dt><dd class="op-code">{{ detail.patientId }}</dd></div>
-          <div><dt>预约编号</dt><dd class="op-code">{{ detail.appointmentId }}</dd></div>
+          <div class="appointment-reference">
+            <dt>预约编号</dt>
+            <dd>
+              <div class="reference-actions">
+                <span :key="detail.appointmentId" ref="appointmentIdNode" class="op-code">{{ detail.appointmentId }}</span>
+                <button type="button" class="ghost" @click="copyAppointmentId">复制预约编号</button>
+              </div>
+              <span class="copy-message" role="status">{{ copyMessage }}</span>
+            </dd>
+          </div>
         </dl>
         <p class="arrival-guide"><strong>报到指引</strong> {{ detail.guide }}</p>
         <p v-if="detail.checkedIn" class="notice">已到院登记，不再开放线上退号或改约。</p>
@@ -704,7 +744,9 @@ onMounted(() => run(init));
 </template>
 
 <style scoped>
-.op-code {
-  overflow-wrap: anywhere;
-}
+.op-code { overflow-wrap: anywhere; }
+.appointment-reference { grid-column: span 2; min-width: 0; }
+.reference-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reference-actions .op-code { min-width: 0; max-width: 100%; user-select: all; }
+.copy-message { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 </style>
