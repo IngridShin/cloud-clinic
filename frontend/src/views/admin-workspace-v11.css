@@ -84,6 +84,18 @@
 #app .admin-console .admin-payload { margin:8px 0; padding:0; border:0; border-radius:0; }
 #app .admin-console .admin-payload summary { padding:4px 0; color:var(--primary); font-size:12px; }
 #app .admin-console .admin-payload pre { max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--inset); color:var(--text); border:0; padding:12px 16px; font-size:12px; }
+/* 排班写入回执使用浏览器的模态顶层；不要在普通文档流里占位或跟随页面滚动。 */
+#app .admin-console .admin-result { position:fixed; inset:0; margin:auto; width:min(420px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; overflow-wrap:anywhere; padding:24px; border:1px solid var(--line); border-radius:6px; color:var(--text); background:#fff; box-shadow:0 12px 48px rgb(31 35 41 / 18%); }
+#app .admin-console .admin-result::backdrop { background:rgb(31 35 41 / 38%); }
+#app .admin-console .admin-result-heading { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+#app .admin-console .admin-result-mark { display:grid; place-items:center; flex:0 0 32px; height:32px; border-radius:50%; background:var(--primary-tint); color:var(--primary); font-size:20px; font-weight:700; }
+#app .admin-console .admin-result h2 { margin:0; font-size:20px; }
+#app .admin-console .admin-result p { margin:8px 0 0; font-size:14px; line-height:1.6; }
+#app .admin-console #admin-result-subject { font-weight:600; }
+#app .admin-console .admin-result-time { display:inline-block; white-space:nowrap; }
+#app .admin-console .admin-result .admin-result-warning { border-left:2px solid var(--primary); padding-left:8px; }
+#app .admin-console .admin-result .admin-actions { margin-top:24px; }
+#app .admin-console .admin-result button:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 #app .admin-console .admin-report { min-width:0; }
 #app .admin-console .admin-report > .panel { margin:0; }
 @media(max-width:900px) {

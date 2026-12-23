@@ -12,6 +12,27 @@ const cat = ref({ departments: [], doctors: [], schedules: [] }),
   ready = ref(false),
   pending = ref(null),
   scheduleIssue = ref(null);
+const scheduleDialog = ref(null), scheduleResult = ref(null);
+const editorPane = ref(null), issueAction = ref(null);
+
+// 原生模态框位于浏览器顶层：即使从长表单底部提交，回执也在当前视口中央。
+// 不定时关闭；Esc 或按钮都可以关闭。关闭回执不会重新发起写入。
+async function showScheduleResult(result) {
+  scheduleResult.value = result;
+  await nextTick();
+  const dialog = scheduleDialog.value;
+  if (dialog?.isConnected && !dialog.open) dialog.showModal();
+}
+async function afterResultClose() {
+  scheduleResult.value = null;
+  await nextTick();
+  // 成功后原“确认保存”按钮已移除；失败则保留原快照和专用恢复入口。
+  (issueAction.value || editorPane.value?.querySelector(".admin-preview"))?.focus();
+}
+function acknowledgeResult() {
+  scheduleDialog.value?.close();
+  if (scheduleIssue.value) run(backFromScheduleIssue);
+}
 const dep = reactive({
   id: "general",
   campusId: "east",
@@ -78,7 +99,8 @@ function fillDep(x) {
 }
 // 预览保存请求的副本而不是表单引用，避免用户后来修改字段，导致“确认”的内容与看到的摘要不同。
 function preview(path, method, body, summary) {
-  scheduleIssue.value = null;
+  // 未取得明确信息时先走“核对排班”，不能用另一份预览覆盖原请求。
+  if (scheduleIssue.value || (busy.value && pending.value?.path.startsWith("/admin/schedules"))) return;
   pending.value = {
     path,
     method,
@@ -87,13 +109,23 @@ function preview(path, method, body, summary) {
   };
   note.value = "请核对预览，确认后才会写入。";
 }
+// 发布回执带新时段编号；调整回执必须属于本次提交的排班。残缺回包按“待核实”处理。
+function hasScheduleReceipt(request, receipt, publishing) {
+  if (typeof receipt?.scheduleId !== "string" || !receipt.scheduleId.trim() ||
+      !Number.isInteger(receipt.version) || receipt.version < 1) return false;
+  if (!publishing) return receipt.scheduleId === request.path.split("/").at(-1);
+  return Array.isArray(receipt.slotIds) && receipt.slotIds.length === request.body.slots.length &&
+    receipt.slotIds.every(id => typeof id === "string" && id.trim());
+}
 async function commit() {
   const p = pending.value;
   if (!p || scheduleIssue.value) return;
   const publishing = p.path === "/admin/schedules";
   const scheduling = publishing || p.path.startsWith("/admin/schedules/");
+  const subject = scheduling ? reviewSubject.value : "";
   try {
-    await api(p.path, p.method, p.body);
+    const receipt = await api(p.path, p.method, p.body);
+    if (scheduling && !hasScheduleReceipt(p, receipt, publishing)) throw new Error("排班回执不完整。");
   } catch (e) {
     if (!scheduling) throw e;
     // 已收到业务拒绝与没有收到可靠回执必须区分：后者可能已落库，不能提示重新发布。
@@ -110,18 +142,27 @@ async function commit() {
           ? "未取得可靠的发布回执。请先到「公开查询」按科室、院区、日期和医生查号，核对时段，不要重复提交。"
           : "未取得可靠的保存回执。请先重新读取这条排班，核对当前容量、状态或版本，不要重复提交。",
     };
+    await showScheduleResult({ ...scheduleIssue.value, subject, success: false });
     return;
   }
   pending.value = null;
-  const saved = publishing
-    ? doctorLabel(p.body.doctorId) + "的排班已发布。若要在同一时段增加另一位医生，保留日期和时间，改选医生后再预览。"
-    : "变更已保存并记录操作人。";
+  const saved = "变更已保存并记录操作人。";
+  if (scheduling) {
+    const slot = publishing ? p.body.slots[0] : null;
+    await showScheduleResult({
+      success: true, title: publishing ? "发布成功" : "排班调整已保存",
+      subject, time: slot ? slot.startsAt.slice(11,16) + "–" + slot.endsAt.slice(11,16) : "",
+      detail: publishing ? "如需在同一时段增加号源，可改选其他医生后再预览。" : "新的排班设置已生效。",
+    });
+  }
   try {
     await reload();
-    note.value = saved;
-  } catch (e) {
-    // 写入已成功，目录读取失败不可当成发布失败再提交。
-    note.value = saved + " 目录未能刷新，请重新载入页面核对。";
+    if (!scheduling) note.value = saved;
+  } catch {
+    // 写入已成功：单独报告目录刷新失败，不撤销成功回执，也不提示用户再次提交。
+    const warning = "目录未能刷新，请重新载入页面核对，不要重复提交。";
+    if (scheduling && scheduleResult.value?.success) scheduleResult.value.warning = warning;
+    else note.value = scheduling ? warning : saved + " " + warning;
   }
 }
 async function backFromScheduleIssue() {
@@ -298,6 +339,23 @@ onMounted(bootstrap);
 
       <div class="admin-content">
         <p v-if="note" role="status" class="admin-state" :class="{ 'sr-only': pending && note === '请核对预览，确认后才会写入。' }">{{ note }}</p>
+        <dialog ref="scheduleDialog" class="admin-result" aria-labelledby="admin-result-title"
+          aria-describedby="admin-result-subject admin-result-detail" @close="afterResultClose">
+          <template v-if="scheduleResult">
+            <div class="admin-result-heading">
+              <span class="admin-result-mark" aria-hidden="true">{{ scheduleResult.success ? "✓" : "!" }}</span>
+              <h2 id="admin-result-title">{{ scheduleResult.title }}</h2>
+            </div>
+            <p id="admin-result-subject">{{ scheduleResult.subject }} <span v-if="scheduleResult.time" class="admin-result-time">{{ scheduleResult.time }}</span></p>
+            <p id="admin-result-detail">{{ scheduleResult.detail }}</p>
+            <p v-if="scheduleResult.warning" class="admin-result-warning" role="status">{{ scheduleResult.warning }}</p>
+            <div class="admin-actions">
+              <button type="button" class="admin-primary" autofocus @click="acknowledgeResult">
+                {{ scheduleResult.success ? "知道了" : scheduleIssue?.title === "结果待核实" ? "前往核对排班" : "返回修改" }}
+              </button>
+            </div>
+          </template>
+        </dialog>
         <section
           v-if="pending"
           ref="reviewRegion"
@@ -312,7 +370,7 @@ onMounted(bootstrap);
             </div>
             <span class="admin-status">{{ scheduleIssue?.title || "待确认" }}</span>
           </div>
-          <p v-if="scheduleIssue" role="alert" class="admin-state"><strong>{{ scheduleIssue.title }}：</strong>{{ scheduleIssue.detail }}</p>
+          <p v-if="scheduleIssue && !scheduleResult" role="alert" class="admin-state"><strong>{{ scheduleIssue.title }}：</strong>{{ scheduleIssue.detail }}</p>
           <p v-if="reviewSubject" class="admin-review-subject">{{ reviewSubject }}</p>
           <p v-if="pending.path.includes('/rules/') && pending.path.endsWith('/publish')">{{ pending.summary }}</p>
           <dl class="admin-definition">
@@ -322,7 +380,7 @@ onMounted(bootstrap);
             <summary>查看提交字段</summary><pre>{{ JSON.stringify(pending.body, null, 2) }}</pre>
           </details>
           <div class="admin-actions">
-            <button v-if="scheduleIssue" class="ghost" :disabled="busy" @click="run(backFromScheduleIssue)">
+            <button v-if="scheduleIssue" ref="issueAction" class="ghost" :disabled="busy" @click="run(backFromScheduleIssue)">
               {{ scheduleIssue.title === "结果待核实" ? "前往核对排班" : "返回修改" }}
             </button>
             <template v-else>
@@ -339,7 +397,7 @@ onMounted(bootstrap);
         <div
           v-else-if="currentSection !== 'report'"
           :id="'admin-pane-' + currentSection"
-          class="admin-card"
+          ref="editorPane" class="admin-card"
           :class="{ 'review-active': !!pending }"
         >
           <div class="admin-card-title"><h2>{{ current.label }}</h2><span>{{ current.hint }}</span></div>
