@@ -1,19 +1,18 @@
 <script setup>
+import { showOperationError } from "../feedback";
 import "../clinical-workspace-v11.css";
 import { ref } from "vue";
-import { api, auth, money, fmt, isLoginNotice } from "../api/http";
+import { api, auth, money, fmt } from "../api/http";
 const campus = ref("east"),
   date = ref(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)),
   totals = ref(null),
   refId = ref(""),
   audit = ref(null),
-  busy = ref(false),
-  err = ref("");
+  busy = ref(false);
 async function run(kind) {
   // 读失败与真实的零记录不同；先清掉旧读数再显示错误和重试入口。
   if (busy.value) return;
   busy.value = true;
-  err.value = "";
   try {
     if (kind === "audit") {
       audit.value = null;
@@ -32,7 +31,7 @@ async function run(kind) {
       );
     }
   } catch (e) {
-    if (!isLoginNotice(e)) err.value = (e.message || String(e)) + " 请重试查询。";
+    showOperationError(e, " 请重试查询。");
   } finally {
     busy.value = false;
   }
@@ -72,6 +71,5 @@ async function run(kind) {
         }}）
       </p></template
     >
-    <p v-if="err" class="warn" role="status">{{ err }}</p>
   </details>
 </template>

@@ -1,7 +1,8 @@
 <script setup>
+import { showFeedback, showOperationError } from "../feedback";
 import "../clinical-workspace-v11.css";
 import { ref, onMounted } from "vue";
-import { api, fmt, isLoginNotice } from "../api/http";
+import { api, fmt } from "../api/http";
 const props = defineProps({ visit: Object, registrar: Boolean });
 const rows = ref([]),
   q = ref(""),
@@ -12,22 +13,16 @@ const rows = ref([]),
   selected = ref(null),
   deps = ref([]),
   busy = ref(false),
-  note = ref(""),
-  failed = ref(false),
   loaded = ref(false);
 const base = "/outpatient/transfers";
 // 一次只提交一个页面操作；失败保留输入，方便更正身份或科室后重试。
 async function run(fn) {
   if (busy.value) return;
   busy.value = true;
-  failed.value = false;
-  note.value = "";
   try {
     await fn();
   } catch (e) {
-    if (isLoginNotice(e)) return;
-    failed.value = true;
-    note.value = (e.message || String(e)) + " 可重试查询。";
+    showOperationError(e, " 可重试查询。");
   } finally {
     busy.value = false;
   }
@@ -51,7 +46,7 @@ async function apply() {
     { targetDept: dept.value, reason: reason.value.trim() },
   );
   await read();
-  note.value = "转住院申请已保存。";
+  showFeedback("转住院申请已保存。", "success");
 }
 // 确认后不在浏览器自行设置“已入院”；重读服务端保存的住院号作为成功凭据。
 async function admit() {
@@ -62,7 +57,7 @@ async function admit() {
   });
   q.value = refId;
   await read();
-  note.value = "入院登记成功，可按原申请号回查。";
+  showFeedback("入院登记成功，可按原申请号回查。", "success");
 }
 function select(row) {
   selected.value = row;
@@ -100,9 +95,6 @@ onMounted(() =>
     <button v-else class="ghost" :disabled="busy" @click="run(read)">
       刷新住院状态
     </button>
-    <p v-if="note" role="status" :class="failed ? 'warn' : 'notice'">
-      {{ note }}
-    </p>
     <div v-if="registrar" class="cw-section-head">
       <h3>本院区申请队列</h3><span v-if="loaded" class="cw-count">{{ rows.length }} 条</span>
     </div>

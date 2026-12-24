@@ -1,5 +1,7 @@
 <script setup>
-import { ref, reactive, onMounted, watch, computed, nextTick } from "vue";
+import { showFeedback, showOperationError } from "../feedback";
+import { openNativeDialog, releaseNativeDialog } from "../native-dialog";
+import { ref, reactive, onMounted, watch, computed, nextTick, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import ClinicalReport from "./ClinicalReport.vue";
 import { api, auth, day, isLoginNotice } from "../api/http";
@@ -7,7 +9,6 @@ const p = defineProps(["campuses"]);
 const router = useRouter();
 const cat = ref({ departments: [], doctors: [], schedules: [] }),
   rules = ref([]),
-  note = ref(""),
   busy = ref(false),
   ready = ref(false),
   pending = ref(null),
@@ -20,9 +21,9 @@ const editorPane = ref(null), issueAction = ref(null);
 async function showScheduleResult(result) {
   scheduleResult.value = result;
   await nextTick();
-  const dialog = scheduleDialog.value;
-  if (dialog?.isConnected && !dialog.open) dialog.showModal();
+  openNativeDialog(scheduleDialog.value, 1);
 }
+onBeforeUnmount(() => releaseNativeDialog(scheduleDialog.value));
 async function afterResultClose() {
   scheduleResult.value = null;
   await nextTick();
@@ -73,11 +74,10 @@ const escTime = (day, time) => day + "T" + time + ":00+08:00";
 async function run(fn) {
   if (busy.value) return;
   busy.value = true;
-  note.value = "";
   try {
     await fn();
   } catch (e) {
-    if (!isLoginNotice(e)) note.value = e.message;
+    showOperationError(e);
   } finally {
     busy.value = false;
   }
@@ -107,7 +107,6 @@ function preview(path, method, body, summary) {
     body: structuredClone(JSON.parse(JSON.stringify(body))),
     summary,
   };
-  note.value = "请核对预览，确认后才会写入。";
 }
 // 发布回执带新时段编号；调整回执必须属于本次提交的排班。残缺回包按“待核实”处理。
 function hasScheduleReceipt(request, receipt, publishing) {
@@ -157,13 +156,13 @@ async function commit() {
   }
   try {
     await reload();
-    if (!scheduling) note.value = saved;
+    if (!scheduling) showFeedback(saved, "success");
   } catch (e) {
     if (isLoginNotice(e)) return; // 保留成功回执；会话弹窗会在回执关闭后显示。
     // 写入已成功：单独报告目录刷新失败，不撤销成功回执，也不提示用户再次提交。
     const warning = "目录未能刷新，请重新载入页面核对，不要重复提交。";
     if (scheduling && scheduleResult.value?.success) scheduleResult.value.warning = warning;
-    else note.value = scheduling ? warning : saved + " " + warning;
+    else showFeedback(scheduling ? warning : saved + " " + warning, "warning");
   }
 }
 async function backFromScheduleIssue() {
@@ -177,7 +176,7 @@ async function backFromScheduleIssue() {
   }
   if (unknown) currentSection.value = "adjust";
   await reload();
-  note.value = unknown ? "已重新读取，请核对这条排班的当前值。" : "原表单已保留。修改后请重新预览。";
+  showFeedback(unknown ? "已重新读取，请核对这条排班的当前值。" : "原表单已保留。修改后请重新预览。");
 }
 function createSchedule() {
   const f = sc;
@@ -339,7 +338,6 @@ onMounted(bootstrap);
       </aside>
 
       <div class="admin-content">
-        <p v-if="note" role="status" class="admin-state" :class="{ 'sr-only': pending && note === '请核对预览，确认后才会写入。' }">{{ note }}</p>
         <dialog ref="scheduleDialog" class="admin-result" aria-labelledby="admin-result-title"
           aria-describedby="admin-result-subject admin-result-detail" @close="afterResultClose">
           <template v-if="scheduleResult">
@@ -372,6 +370,7 @@ onMounted(bootstrap);
             <span class="admin-status">{{ scheduleIssue?.title || "待确认" }}</span>
           </div>
           <p v-if="scheduleIssue && !scheduleResult" role="alert" class="admin-state"><strong>{{ scheduleIssue.title }}：</strong>{{ scheduleIssue.detail }}</p>
+          <p v-if="!scheduleIssue" class="sr-only">请核对预览，确认后才会写入。</p>
           <p v-if="reviewSubject" class="admin-review-subject">{{ reviewSubject }}</p>
           <p v-if="pending.path.includes('/rules/') && pending.path.endsWith('/publish')">{{ pending.summary }}</p>
           <dl class="admin-definition">
@@ -385,7 +384,7 @@ onMounted(bootstrap);
               {{ scheduleIssue.title === "结果待核实" ? "前往核对排班" : "返回修改" }}
             </button>
             <template v-else>
-              <button class="ghost" :disabled="busy" @click="pending = null; note = '已放弃本次预览，未保存。'">放弃修改</button>
+              <button class="ghost" :disabled="busy" @click="pending = null; showFeedback('已放弃本次预览，未保存。')">放弃修改</button>
               <button class="admin-primary" :disabled="busy" @click="run(commit)">确认保存变更</button>
             </template>
           </div>

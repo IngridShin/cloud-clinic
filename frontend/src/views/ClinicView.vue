@@ -1,5 +1,7 @@
 <script setup>
-import { ref, reactive, onMounted, watch, computed, nextTick } from "vue";
+import { showFeedback, showOperationError } from "../feedback";
+import { openNativeDialog, releaseNativeDialog } from "../native-dialog";
+import { ref, reactive, onMounted, watch, computed, nextTick, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   api,
@@ -8,7 +10,6 @@ import {
   replay,
   finish,
   auth,
-  isLoginNotice,
   loginNotice,
   needsRelogin,
   read,
@@ -32,7 +33,6 @@ import "../style-extra.css";
 const full = ref(null);
 const route = useRoute(),
   router = useRouter(),
-  notice = ref(""),
   busy = ref(false),
   deps = ref([]),
   campuses = ref([]),
@@ -142,16 +142,9 @@ function openRelogin() {
   focusStage(signedInAccount ? "login-password" : "login-account");
 }
 function showLoginNotice() {
-  const dialog = sessionDialog.value;
-  if (!loginNotice.value || !dialog?.isConnected || dialog.open) return;
-  // 若已展示明确的业务回执，先让用户读完，避免两个原生弹层互相盖住。
-  const existing = document.querySelector("dialog[open]");
-  if (existing) {
-    existing.addEventListener("close", showLoginNotice, { once: true });
-    return;
-  }
-  dialog.showModal();
+  if (loginNotice.value) openNativeDialog(sessionDialog.value, 2);
 }
+onBeforeUnmount(() => releaseNativeDialog(sessionDialog.value));
 function continueLogin() {
   const expired = loginNotice.value?.expired;
   sessionDialog.value?.close();
@@ -198,49 +191,49 @@ function syncSemantic(e) {
   if (!semanticExpanded.value && document.activeElement === document.body)
     document.getElementById("booking-semantic-entry")?.focus({preventScroll:true});
 }
-const appointmentIdNode = ref(null), copyMessage = ref("");
-watch(() => detail.value?.appointmentId, () => { copyMessage.value = ""; });
+const appointmentIdNode = ref(null);
 
 // 只复制这张卡的原始编号，不附带患者信息；复制本身不会触发预约或报到请求。
 async function copyAppointmentId() {
   const node = appointmentIdNode.value;
   if (!node || !detail.value) return;
   const id = detail.value.appointmentId;
-  copyMessage.value = "";
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(id);
-      if (appointmentIdNode.value === node) copyMessage.value = "已复制预约编号";
+      if (appointmentIdNode.value === node) showFeedback("已复制预约编号", "success");
       return;
     } catch {
-      // 被浏览器拒绝时不显示成功，改为选中完整编号供手动复制。
+      // 关掉原生模态框后再选中编号，避免弹窗转移焦点使选区丢失。
     }
   }
-  // 用户可能已切到另一张报到卡，旧请求不能选中新卡内容或覆盖新卡提示。
-  if (appointmentIdNode.value !== node) return;
-  const selection = window.getSelection();
-  if (selection) {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    selection.removeAllRanges();
-    selection.addRange(range);
-    copyMessage.value = "未能自动复制。编号已选中，请手动复制。";
-  } else {
-    copyMessage.value = "未能自动复制，请选中完整预约编号后手动复制。";
-  }
+  if (appointmentIdNode.value !== node) return; // 不让旧请求操作另一张报到卡。
+  showFeedback("未能自动复制。关闭后可选中完整预约编号手动复制。", "warning", {
+    title: "复制未完成",
+    afterClose: () => {
+      if (appointmentIdNode.value !== node || !node.isConnected) return;
+      const selection = window.getSelection();
+      if (!selection) return;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    },
+  });
 }
 async function inspectAppointment(id) {
   await opened(id);
   await focusStage("arrival-card-title");
 }
 async function run(fn) {
-  if (busy.value) return;
+  if (busy.value) return false;
   busy.value = true;
-  notice.value = "";
   try {
     await fn();
+    return true;
   } catch (e) {
-    if (!isLoginNotice(e)) notice.value = e.message || String(e);
+    showOperationError(e);
+    return false;
   } finally {
     busy.value = false;
   }
@@ -316,7 +309,7 @@ async function login() {
     go("outpatient");
   } else if (data.role === "STAFF") go("admin");
   else if (data.role === "PATIENT" && !tab()) go(selected.value ? "booking" : "");
-  notice.value = data.role === "PATIENT" && !selected.value ? "" : "已登录 " + data.name;
+  if (data.role !== "PATIENT" || selected.value) showFeedback("已登录 " + data.name, "success");
 }
 async function logout() {
   try {
@@ -333,7 +326,7 @@ async function logout() {
   detail.value = selected.value = null;
   patients.value = [];
   go("");
-  notice.value = "已退出，草稿和操作键已清除。";
+  showFeedback("已退出，草稿和操作键已清除。", "success");
 }
 // 实际就诊人可能与当前账号不同。切换前先处理上笔业务，再清空筛选、草稿和旧记录。
 async function changePatient() {
@@ -358,19 +351,24 @@ async function changePatient() {
 }
 // Reusing the filter flow must never select a slot or create an appointment.
 // 确认 AI 建议仅改变查询科室。只有用户之后选定具体时段并点击确认，才进入 book。
+let departmentLookup = Promise.resolve(false);
 async function chooseSemanticDepartment(id) {
   if (busy.value || !deps.value.some((d) => d.departmentId === id)) return;
-  if (id === filters.departmentId) await run(list);
-  else filters.departmentId = id; // existing watcher fetches doctors and slots
-  notice.value = "已确认科室，可查看号源；尚未预约。";
-  await nextTick();
-  departmentSelect.value?.focus();
+  if (id === filters.departmentId) {
+    if (!await run(list)) return;
+  } else {
+    filters.departmentId = id; // 沿用原有 watcher 的医生和号源查询，不发第二次查询。
+    await nextTick();
+    if (!await departmentLookup) return;
+  }
+  showFeedback("已确认科室，可查看号源；尚未预约。", "info", {
+    afterClose: () => departmentSelect.value?.focus(),
+  });
 }
 function select(s) {
   full.value = null;
   selected.value = s;
   save("draft", s);
-  notice.value = "";
   if (!auth.user) openLogin();
   else focusStage("booking-review-title");
 }
@@ -386,7 +384,7 @@ async function book() {
   await appointments();
   await opened(x.appointmentId);
   await list();
-  notice.value = "预约成功：" + x.appointmentId;
+  showFeedback("预约成功：" + x.appointmentId, "success");
 }
 async function cancel() {
   const id = detail.value.appointmentId;
@@ -394,7 +392,7 @@ async function cancel() {
   await opened(id);
   await appointments();
   await list();
-  notice.value = "已取消，名额已归还。";
+  showFeedback("已取消，名额已归还。", "success");
 }
 // 断网不代表预约失败：先查原操作键；找不到也不能擅自换新键再发，以免重复占号。
 async function recover(retry = false) {
@@ -408,22 +406,21 @@ async function recover(retry = false) {
       state = await api("/operations/" + p.key);
     } catch (e) {
       if (e.status === 404) {
-        notice.value =
-          "服务器暂未查到原键，不能据此判断失败；请稍后再查或用原键重试。";
+        showFeedback("服务器暂未查到原键，不能据此判断失败；请稍后再查或用原键重试。", "warning");
         return;
       }
       throw e;
     }
     if (state.status === "PROCESSING") {
-      notice.value = "仍在处理中，请稍后核实。";
+      showFeedback("仍在处理中，请稍后核实。", "warning");
       return;
     }
     finish();
     if (state.status === "FAILED") {
-      notice.value =
-        "操作已明确失败：" +
-        (state.result?.message || state.errorCode) +
-        "。请核对原预约或草稿后再试。";
+      showFeedback(
+        "操作已明确失败：" + (state.result?.message || state.errorCode) +
+        "。请核对原预约或草稿后再试。", "error",
+      );
       await list();
       await appointments();
       return;
@@ -441,9 +438,10 @@ async function recover(retry = false) {
   }
   await list();
   await appointments();
-  notice.value =
-    "操作已核实成功：" +
-    (val.newId || val.holdId || val.appointmentId || id || "已记录");
+  showFeedback(
+    "操作已核实成功：" + (val.newId || val.holdId || val.appointmentId || id || "已记录"),
+    "success",
+  );
 }
 async function showFull(s) {
   full.value = s;
@@ -470,17 +468,19 @@ async function slotFromMessage(id) {
   filters.campusId = s.campusId;
   filters.feeMax = "";
   await list();
-  notice.value = s.remaining
-    ? "已重新查号，仍有余号；请核对后自行提交。"
-    : "重查时已满，候补仍按原条件等待。";
-  if (s.remaining) select(s);
-  else await showFull(s);
+  if (s.remaining) {
+    select(s);
+    showFeedback("已重新查号，仍有余号；请核对后自行提交。");
+  } else {
+    await showFull(s);
+    showFeedback("重查时已满，候补仍按原条件等待。", "warning");
+  }
 }
 watch(
   () => filters.departmentId,
   () => {
     filters.doctorId = "";
-    run(async () => {
+    departmentLookup = run(async () => {
       await doctors();
       await list();
     });
@@ -572,7 +572,6 @@ onMounted(() => run(init));
         </option>
       </select>
     </div>
-    <p role="status" class="notice" v-if="notice">{{ notice }}</p>
     <section v-if="auth.pending && !busy" class="warn">
       <b>上一笔操作的结果需要核实</b>
       <p>请勿重新预约。可查询原键，或按原请求重试。</p>
@@ -753,7 +752,6 @@ onMounted(() => run(init));
                 <span :key="detail.appointmentId" ref="appointmentIdNode" class="op-code">{{ detail.appointmentId }}</span>
                 <button type="button" class="ghost" @click="copyAppointmentId">复制预约编号</button>
               </div>
-              <span class="copy-message" role="status">{{ copyMessage }}</span>
             </dd>
           </div>
         </dl>
@@ -805,5 +803,4 @@ onMounted(() => run(init));
 .appointment-reference { grid-column: span 2; min-width: 0; }
 .reference-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .reference-actions .op-code { min-width: 0; max-width: 100%; user-select: all; }
-.copy-message { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 </style>

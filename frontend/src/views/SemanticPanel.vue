@@ -1,12 +1,12 @@
 <script setup>
+import { showFeedback } from "../feedback";
 import { ref, watch } from "vue";
 import { api } from "../api/http";
 defineProps({ lookupPending: Boolean });
 const emit = defineEmits(["choose", "manual"]);
 const text = ref(""),
   result = ref(null),
-  busy = ref(false),
-  error = ref("");
+  busy = ref(false);
 // 每次改动输入就增加修订号。较早的请求即使后来成功，也不能把旧建议覆盖到新输入上。
 let revision = 0;
 watch(
@@ -14,7 +14,6 @@ watch(
   () => {
     revision++;
     result.value = null;
-    error.value = "";
   },
   { flush: "sync" },
 );
@@ -22,24 +21,29 @@ watch(
 async function suggest() {
   if (busy.value) return;
   if (!text.value.trim()) {
-    error.value = "请填写虚构的演示描述。";
+    showFeedback("请填写虚构的演示描述。", "warning");
     return;
   }
   const current = revision;
   busy.value = true;
   result.value = null;
-  error.value = "";
   try {
     const r = await api("/triage/semantic", "POST", {
       text: text.value.trim(),
     });
-    if (current === revision) result.value = r;
+    if (current !== revision) return;
+    result.value = r;
+    if (r.status === "MATCH") {
+      showFeedback("已找到候选科室。请核对后自行选择，不会自动预约。", "success", { title: "匹配完成" });
+    } else if (r.status === "FALLBACK") {
+      showFeedback(r.fallback || "请手动选择科室，或咨询院区服务台。", "warning", { title: "暂未推荐科室" });
+    }
   } catch (e) {
     if (current === revision)
-      error.value =
-        e.status === 400
-          ? e.message
-          : "AI 服务暂不可用。请手动选科、使用原标签，或咨询院区服务台。";
+      showFeedback(
+        e.status === 400 ? e.message : "AI 服务暂不可用。请手动选科、使用原标签，或咨询院区服务台。", "error",
+        { title: "未能匹配科室" },
+      );
   } finally {
     busy.value = false;
   }
@@ -65,8 +69,7 @@ async function suggest() {
       </button>
     </form>
     <div aria-live="polite" :aria-busy="busy">
-      <p v-if="error" class="notice">{{ error }}</p>
-      <p v-if="result?.status === 'FALLBACK'" class="notice">
+      <p v-if="result?.status === 'FALLBACK'" class="empty-state">
         未推荐科室：{{ result.fallback }}
       </p>
       <template v-if="result?.status === 'MATCH'">

@@ -1,9 +1,10 @@
 <script setup>
+import { showFeedback, showOperationError } from "../feedback";
 import { ref, computed, nextTick, onMounted } from "vue";
 import "../clinical-workspace-v11.css";
 import TransferDesk from "./TransferDesk.vue";
 import ClinicalReport from "./ClinicalReport.vue";
-import { api, auth, money, fmt, isLoginNotice } from "../api/http";
+import { api, auth, money, fmt } from "../api/http";
 // 六岗共用一套界面：收费岗围绕预约/就诊工作，医生处理本人的就诊，执行岗处理本岗单据。
 const role = auth.user.role;
 const roles = {
@@ -47,10 +48,7 @@ const q = ref(""),
   kind = ref("EXAM"),
   title = ref(""),
   result = ref(""),
-  busy = ref(false),
-  banner = ref(""),
-  error = ref(false),
-  feedbackTarget = ref("queue");
+  busy = ref(false);
 const drug = ref(""),
   spec = ref(""),
   quantity = ref(""),
@@ -74,23 +72,18 @@ async function previewRegistration() {
     "POST",
     { appointmentId: aid.value.trim(), patientId: pid.value.trim() },
   );
-  banner.value = "请核对院区、医生、时段与挂号费后确认登记。";
+  showFeedback("请核对院区、医生、时段与挂号费后确认登记。");
 }
 let intent = null;
 const base = "/outpatient",
   visitUrl = () => base + "/visits/" + encodeURIComponent(visit.value.visitId);
-async function run(fn, target = "queue") {
+async function run(fn) {
   if (busy.value) return;
-  feedbackTarget.value = target;
   busy.value = true;
-  error.value = false;
-  banner.value = "";
   try {
     await fn();
   } catch (e) {
-    if (isLoginNotice(e)) return;
-    error.value = true;
-    banner.value = e.message || String(e);
+    showOperationError(e);
   } finally {
     busy.value = false;
   }
@@ -148,17 +141,17 @@ async function register() {
   registrationPreview.value = null;
   q.value = visit.value.visitId;
   await queue();
-  banner.value = "登记已核实 · " + visit.value.visitId;
+  showFeedback("登记已核实 · " + visit.value.visitId, "success");
 }
 async function markPaid() {
   setVisit(await api(visitUrl() + "/charge", "POST", {}));
   await queue();
-  banner.value = "模拟收费已记录，不发生真实交易。";
+  showFeedback("模拟收费已记录，不发生真实交易。", "success");
 }
 async function saveChart() {
   setVisit(await api(visitUrl() + "/chart", "PUT", { chart: chart.value }));
   await queue();
-  banner.value = "门诊记录已保存。";
+  showFeedback("门诊记录已保存。", "success");
 }
 // 同一次开单在网络重试时沿用 intentKey；用户改了就诊、项目或标题，才视为新的一次开单。
 async function issue() {
@@ -191,7 +184,7 @@ async function issue() {
   spec.value = "";
   quantity.value = "";
   intent = null;
-  banner.value = "单据已签发，可由对应岗位执行。";
+  showFeedback("单据已签发，可由对应岗位执行。", "success");
 }
 // 文本说明之外，检验值和实发明细分别以结构化字段提交；后端重新核对单据、人员和签发明细。
 async function fulfill() {
@@ -224,7 +217,7 @@ async function fulfill() {
   );
   chosen.value = o;
   await queue();
-  banner.value = "执行结果已回写原就诊。";
+  showFeedback("执行结果已回写原就诊。", "success");
 }
 // 医生的“已阅”和执行岗的“已完成”独立保存。检查报告已经回传但医生没读，仍不能结诊。
 async function review(o) {
@@ -235,12 +228,12 @@ async function review(o) {
       {},
     ),
   );
-  banner.value = "结果已阅。";
+  showFeedback("结果已阅。", "success");
 }
 async function closeVisit() {
   setVisit(await api(visitUrl() + "/close", "POST", {}));
   await queue();
-  banner.value = "本次就诊已结束，记录保留供查询。";
+  showFeedback("本次就诊已结束，记录保留供查询。", "success");
 }
 // 以下仅包含界面文案和焦点管理；业务状态、权限筛选及写入请求仍由上面的既有方法负责。
 const display = {
@@ -291,16 +284,12 @@ async function returnToQueue() {
 async function registerAndShow() {
   if (narrow()) queueScroll = window.scrollY;
   await register();
-  feedbackTarget.value = "charge";
   await showDetails();
 }
 function jumpTo(id) {
   const target = detailRegion.value?.querySelector("#" + id);
   target?.focus({ preventScroll: true });
   target?.scrollIntoView({ behavior: "instant", block: "start" });
-}
-function feedbackFor(target) {
-  return banner.value && feedbackTarget.value === target;
 }
 onMounted(() => run(queue));
 </script>
@@ -313,7 +302,7 @@ onMounted(() => run(queue));
     <form
       v-if="role === 'CASHIER'"
       class="sub fields cw-registration" aria-labelledby="cw-new-registration"
-      @submit.prevent="run(previewRegistration, 'registration')"
+      @submit.prevent="run(previewRegistration)"
     >
       <h3 id="cw-new-registration">预约报到登记</h3>
       <label
@@ -341,16 +330,12 @@ onMounted(() => run(queue));
           {{ fmt(registrationPreview.endsAt) }}（北京时间） · 挂号费
           {{ money(registrationPreview.feeCents) }}
         </p>
-        <button type="button" :disabled="busy" @click="run(registerAndShow, 'registration')">
+        <button type="button" :disabled="busy" @click="run(registerAndShow)">
           核对并登记
         </button>
       </div>
-      <p v-if="feedbackFor('registration')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
     </form>
-    <!-- 使用一个读屏提示源；对应操作旁的可见副本不重复播报。 -->
-    <p v-if="banner" class="sr-only" role="status">
-      {{ banner }}
-    </p>
     <div class="op-split">
       <aside class="op-rail">
         <section class="queue-side cw-queue" ref="queueRegion" tabindex="-1" aria-labelledby="cw-queue-label">
@@ -384,7 +369,7 @@ onMounted(() => run(queue));
         刷新当前状态
       </button>
     </form>
-        <p v-if="feedbackFor('queue')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
         <p v-if="!queueLoaded && busy" class="cw-empty-state" role="status">正在读取本岗队列…</p>
         <p v-if="queueLoaded && !items.length" class="cw-empty-state">暂无匹配记录。可清空查询条件后重新查询。</p>
         <article
@@ -434,11 +419,11 @@ onMounted(() => run(queue));
           <button
             v-if="role === 'CASHIER' && !visit.receiptId"
             :disabled="busy"
-            @click="run(markPaid, 'charge')"
+            @click="run(markPaid)"
           >
             确认模拟挂号收费
           </button>
-          <p v-if="feedbackFor('charge')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
           <template v-if="role === 'DOCTOR'">
             <nav class="cw-record-jumps" aria-label="门诊记录页内导航">
               <button type="button" @click="jumpTo('cw-record-chart')">门诊记录</button>
@@ -460,7 +445,7 @@ onMounted(() => run(queue));
             </details>
             <section id="cw-record-chart" class="cw-record-section" tabindex="-1" aria-labelledby="cw-chart-title">
             <h3 id="cw-chart-title">门诊记录</h3>
-            <form class="main-chart cw-chart" v-if="!visit.closedAt" @submit.prevent="run(saveChart, 'chart')">
+            <form class="main-chart cw-chart" v-if="!visit.closedAt" @submit.prevent="run(saveChart)">
               <label
                 >虚构门诊记录<textarea
                   v-model="chart"
@@ -477,14 +462,14 @@ onMounted(() => run(queue));
               }}
               · {{ fmt(visit.closedAt) }}
             </p>
-            <p v-if="feedbackFor('chart')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
             </section>
             <section id="cw-record-orders" class="cw-record-section" tabindex="-1" aria-labelledby="cw-orders-title">
             <h3 id="cw-orders-title">本次就诊的单据与结果</h3>
             <form
               v-if="visit.chart && !visit.closedAt"
               class="sub cw-orderform"
-              @submit.prevent="run(issue, 'orders')"
+              @submit.prevent="run(issue)"
             >
               <h3>签发本次单据</h3>
               <label
@@ -525,7 +510,7 @@ onMounted(() => run(queue));
               ></template>
               <button class="ghost" :disabled="busy">签发单据</button>
             </form>
-            <p v-if="feedbackFor('orders')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
             <p v-if="!visit.orders?.length" class="cw-empty-state">尚未开单；无需执行未开立的分支。</p>
             <article class="op-tile cw-order-row" v-for="o in visit.orders" :key="o.orderId">
               <strong>{{ types[o.kind] }} · {{ o.title }}</strong
@@ -563,11 +548,11 @@ onMounted(() => run(queue));
                 "
                 class="ghost"
                 :disabled="busy"
-                @click="run(() => review(o), 'review-' + o.orderId)"
+                @click="run(() => review(o))"
               >
                 标记结果已阅
               </button>
-              <p v-if="feedbackFor('review-' + o.orderId)" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
             </article>
             </section>
             <section id="cw-record-transfer" class="cw-record-section" tabindex="-1" aria-label="转住院与办理状态">
@@ -577,11 +562,11 @@ onMounted(() => run(queue));
               v-if="visit.chart && !visit.closedAt"
               class="ghost"
               :disabled="busy"
-              @click="run(closeVisit, 'close')"
+              @click="run(closeVisit)"
             >
               结束本次就诊
             </button>
-            <p v-if="feedbackFor('close')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
           </template>
         </div>
         <div v-else-if="chosen" class="sub op-detail">
@@ -596,7 +581,7 @@ onMounted(() => run(queue));
             签发明细：{{ chosen.signedItem.drug }} /
             {{ chosen.signedItem.spec }} × {{ chosen.signedItem.quantity }}
           </p>
-          <form v-if="!chosen.doneAt" class="cw-exec-form" @submit.prevent="run(fulfill, 'execution')">
+          <form v-if="!chosen.doneAt" class="cw-exec-form" @submit.prevent="run(fulfill)">
             <h3>{{ role==="PHARMACY" ? "发药复核" : "执行与回写" }}</h3>
             <label :class="{ 'cw-lab-patient': role === 'LAB' }"
               >复核就诊人编号<input required v-model="checkPid" maxlength="48"
@@ -661,7 +646,7 @@ onMounted(() => run(queue));
               {{ chosen.dispensedItem.quantity }}<br /></template
             >已由 {{ chosen.doneBy }} 于 {{ fmt(chosen.doneAt) }} 登记。
           </p>
-          <p v-if="feedbackFor('execution')" class="cw-feedback" :class="{ 'cw-feedback-error': error }" aria-hidden="true">{{ banner }}</p>
+
         </div>
         <div v-else class="cw-placeholder">
           <span class="cw-kicker">当前{{ display.subject }}</span>

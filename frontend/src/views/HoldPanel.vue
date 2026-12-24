@@ -1,6 +1,7 @@
 <script setup>
+import { showFeedback, showOperationError } from "../feedback";
 import { ref, onMounted, onUnmounted, watch } from "vue";
-import { api, query, auth, operation, fmt, money, day, isLoginNotice } from "../api/http";
+import { api, query, auth, operation, fmt, money, day } from "../api/http";
 const p = defineProps(["detail", "deps"]),
   emit = defineEmits(["changed"]);
 const dep = ref(p.detail.slot.departmentId),
@@ -9,8 +10,7 @@ const dep = ref(p.detail.slot.departmentId),
   hold = ref(null),
   seconds = ref(0),
   diff = ref(0),
-  busy = ref(false),
-  note = ref("");
+  busy = ref(false);
 let timer = null;
 // 按服务器时钟与本机时钟的差值显示倒计时。显示为零只是提醒，锁是否有效以服务器判定为准。
 function tick() {
@@ -25,11 +25,10 @@ function tick() {
 async function run(fn) {
   if (busy.value) return;
   busy.value = true;
-  note.value = "";
   try {
     await fn();
   } catch (e) {
-    if (!isLoginNotice(e)) note.value = e.message;
+    showOperationError(e);
     if (!auth.pending) emit("changed", p.detail.appointmentId);
   } finally {
     busy.value = false;
@@ -71,19 +70,19 @@ async function start() {
     targetSlotId: target.value,
   });
   emit("changed", p.detail.appointmentId);
-  note.value = "已暂锁新名额；原号仍有效。";
+  showFeedback("已暂锁新名额；原号仍有效。", "success");
 }
 async function swap() {
   const x = await operation("/holds/" + hold.value.holdId + "/confirm", {});
   hold.value = null;
   emit("changed", x.newId);
-  note.value = "改约成功，已打开新预约。";
+  showFeedback("改约成功，已打开新预约。", "success");
 }
 async function leave() {
   await api("/holds/" + hold.value.holdId, "DELETE");
   hold.value = null;
   emit("changed", p.detail.appointmentId);
-  note.value = "暂锁已放弃。原号仍有效。";
+  showFeedback("暂锁已放弃。原号仍有效。", "success");
 }
 watch(
   () => p.detail.activeHold?.holdId,
@@ -183,6 +182,5 @@ onUnmounted(() => clearInterval(timer));
         刷新预约状态
       </button>
     </div>
-    <p class="notice" v-if="note">{{ note }}</p>
   </div>
 </template>

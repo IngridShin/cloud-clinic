@@ -1,6 +1,7 @@
 <script setup>
+import { showFeedback, showOperationError } from "../feedback";
 import { ref, watch } from "vue";
-import { api, query, auth, money, fmt, isLoginNotice } from "../api/http";
+import { api, query, auth, money, fmt } from "../api/http";
 const p = defineProps([
     "filters",
     "deps",
@@ -15,16 +16,14 @@ const text = ref(""),
   comparison = ref([]),
   changes = ref(["date"]),
   alts = ref(null),
-  note = ref(""),
   busy = ref(false);
 async function run(fn) {
   if (busy.value) return;
   busy.value = true;
-  note.value = "";
   try {
     await fn();
   } catch (e) {
-    if (!isLoginNotice(e)) note.value = e.message;
+    showOperationError(e);
   } finally {
     busy.value = false;
   }
@@ -39,14 +38,16 @@ watch(
 );
 watch(
   () => p.full?.slotId,
-  () => {
-    alts.value = null;
-    note.value = "";
-  },
+  () => { alts.value = null; },
 );
 // 这里是按原词/标签的规则入口；自然语言辅助由 SemanticPanel 调用另一个只读接口。
 async function triage() {
   matches.value = await api("/triage", "POST", { text: text.value });
+  if (matches.value.items.length) {
+    showFeedback("已找到符合演示标签的候选科室，请查看匹配理由。", "success", { title: "匹配完成" });
+  } else {
+    showFeedback(matches.value.fallback || "请手动选择科室，或咨询院区服务台。", "warning", { title: "暂未推荐科室" });
+  }
 }
 async function compare() {
   if (compareIds.value.length < 2)
@@ -78,8 +79,9 @@ async function reserveNotice() {
     to: p.filters.to,
     period: p.filters.period || p.full.period,
   });
-  note.value =
-    "候补已登记：" + v.subscriptionId + "。不占号；有提醒后需重新查询。";
+  showFeedback(
+    "候补已登记：" + v.subscriptionId + "。不占号；有提醒后需重新查询。", "success",
+  );
 }
 </script>
 <template>
@@ -174,6 +176,5 @@ async function reserveNotice() {
         </article>
       </div>
     </div>
-    <p v-if="note" role="status" class="notice">{{ note }}</p>
   </section>
 </template>

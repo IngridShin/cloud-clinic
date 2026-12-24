@@ -1,6 +1,7 @@
 <script setup>
+import { showFeedback, showOperationError } from "../feedback";
 import { ref, reactive, onMounted, watch } from "vue";
-import { auth, api, query, fmt, day, isLoginNotice } from "../api/http";
+import { auth, api, query, fmt, day } from "../api/http";
 defineProps({showPeople: Boolean});
 const emit = defineEmits(["favorites", "record", "slot"]);
 const own = ref([]),
@@ -8,7 +9,6 @@ const own = ref([]),
   grants = ref([]),
   subs = ref([]),
   msgs = ref([]),
-  note = ref(""),
   busy = ref(false),
   approving = ref(null),
   chosen = ref([]),
@@ -36,11 +36,10 @@ const request = reactive({ patientId: "", scope: [...ALL], date: day(7) });
 async function run(fn) {
   if (busy.value) return;
   busy.value = true;
-  note.value = "";
   try {
     await fn();
   } catch (e) {
-    if (!isLoginNotice(e)) note.value = e.message;
+    showOperationError(e);
   } finally {
     busy.value = false;
   }
@@ -76,7 +75,7 @@ async function apply() {
     scope: request.scope,
     expiresAt: request.date + "T23:59:59+08:00",
   });
-  note.value = "已提交；在对方确认前你没有代办权限。";
+  showFeedback("已提交；在对方确认前你没有代办权限。", "success");
   await reload();
 }
 function edit(x) {
@@ -91,20 +90,20 @@ async function approve() {
     expiresAt: ends.value,
   });
   approving.value = null;
-  note.value = "授权已生效。";
+  showFeedback("授权已生效。", "success");
   await reload();
 }
 async function revoke(id) {
   await api("/grants/" + id, "DELETE");
   await reload();
   emit("favorites");
-  note.value = "已撤销，代办人失去相应办理权限。";
+  showFeedback("已撤销，代办人失去相应办理权限。", "success");
 }
 async function save(id) {
   await api("/patients", "POST", { grantId: id });
   await reload();
   emit("favorites");
-  note.value = "已加入常用就诊人，请在页顶切换。";
+  showFeedback("已加入常用就诊人，请在页顶切换。", "success");
 }
 // 把消息标成已读不等于能够看预约，打开时还会请求受权限保护的记录。
 async function textMsg(m) {
@@ -251,6 +250,5 @@ onMounted(() => run(reload));
         </div>
       </details>
     </div>
-    <p class="notice" role="status" v-if="note">{{ note }}</p>
   </section>
 </template>
