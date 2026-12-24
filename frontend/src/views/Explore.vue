@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch } from "vue";
-import { api, query, auth, money, fmt } from "../api/http";
+import { api, query, auth, money, fmt, isLoginNotice } from "../api/http";
 const p = defineProps([
     "filters",
     "deps",
@@ -24,7 +24,7 @@ async function run(fn) {
   try {
     await fn();
   } catch (e) {
-    note.value = e.message;
+    if (!isLoginNotice(e)) note.value = e.message;
   } finally {
     busy.value = false;
   }

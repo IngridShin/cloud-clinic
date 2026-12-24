@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted, watch, computed, nextTick } from "vue";
 import { useRouter } from "vue-router";
 import ClinicalReport from "./ClinicalReport.vue";
-import { api, auth, day } from "../api/http";
+import { api, auth, day, isLoginNotice } from "../api/http";
 const p = defineProps(["campuses"]);
 const router = useRouter();
 const cat = ref({ departments: [], doctors: [], schedules: [] }),
@@ -77,7 +77,7 @@ async function run(fn) {
   try {
     await fn();
   } catch (e) {
-    note.value = e.message;
+    if (!isLoginNotice(e)) note.value = e.message;
   } finally {
     busy.value = false;
   }
@@ -127,7 +127,7 @@ async function commit() {
     const receipt = await api(p.path, p.method, p.body);
     if (scheduling && !hasScheduleReceipt(p, receipt, publishing)) throw new Error("排班回执不完整。");
   } catch (e) {
-    if (!scheduling) throw e;
+    if (!scheduling || isLoginNotice(e)) throw e;
     // 已收到业务拒绝与没有收到可靠回执必须区分：后者可能已落库，不能提示重新发布。
     const rejected = e.status >= 400 && e.status < 500 && e.status !== 408;
     const help = {
@@ -158,7 +158,8 @@ async function commit() {
   try {
     await reload();
     if (!scheduling) note.value = saved;
-  } catch {
+  } catch (e) {
+    if (isLoginNotice(e)) return; // 保留成功回执；会话弹窗会在回执关闭后显示。
     // 写入已成功：单独报告目录刷新失败，不撤销成功回执，也不提示用户再次提交。
     const warning = "目录未能刷新，请重新载入页面核对，不要重复提交。";
     if (scheduling && scheduleResult.value?.success) scheduleResult.value.warning = warning;

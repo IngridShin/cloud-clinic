@@ -3,7 +3,7 @@ import { ref, computed, nextTick, onMounted } from "vue";
 import "../clinical-workspace-v11.css";
 import TransferDesk from "./TransferDesk.vue";
 import ClinicalReport from "./ClinicalReport.vue";
-import { api, auth, money, fmt } from "../api/http";
+import { api, auth, money, fmt, isLoginNotice } from "../api/http";
 // 六岗共用一套界面：收费岗围绕预约/就诊工作，医生处理本人的就诊，执行岗处理本岗单据。
 const role = auth.user.role;
 const roles = {
@@ -88,6 +88,7 @@ async function run(fn, target = "queue") {
   try {
     await fn();
   } catch (e) {
+    if (isLoginNotice(e)) return;
     error.value = true;
     banner.value = e.message || String(e);
   } finally {

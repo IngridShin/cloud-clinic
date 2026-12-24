@@ -8,6 +8,9 @@ import {
   replay,
   finish,
   auth,
+  isLoginNotice,
+  loginNotice,
+  needsRelogin,
   read,
   save,
   clear,
@@ -129,6 +132,33 @@ function openLogin() {
   loginOpen.value = true;
   focusStage("login-account");
 }
+const sessionDialog = ref(null);
+let signedInAccount = "";
+function openRelogin() {
+  // 本页曾成功登录才知道账号输入值；刷新后不能把旧会话 ID 当作用户名。
+  credentials.account = signedInAccount;
+  credentials.password = "";
+  loginOpen.value = true;
+  focusStage(signedInAccount ? "login-password" : "login-account");
+}
+function showLoginNotice() {
+  const dialog = sessionDialog.value;
+  if (!loginNotice.value || !dialog?.isConnected || dialog.open) return;
+  // 若已展示明确的业务回执，先让用户读完，避免两个原生弹层互相盖住。
+  const existing = document.querySelector("dialog[open]");
+  if (existing) {
+    existing.addEventListener("close", showLoginNotice, { once: true });
+    return;
+  }
+  dialog.showModal();
+}
+function continueLogin() {
+  const expired = loginNotice.value?.expired;
+  sessionDialog.value?.close();
+  if (expired) openRelogin();
+  else openLogin();
+}
+watch([loginNotice, () => route.fullPath], showLoginNotice, { flush: "post" });
 async function navigatePatient(to) {
   detail.value = null;
   confirmCancel.value = false;
@@ -210,7 +240,7 @@ async function run(fn) {
   try {
     await fn();
   } catch (e) {
-    notice.value = e.message || String(e);
+    if (!isLoginNotice(e)) notice.value = e.message || String(e);
   } finally {
     busy.value = false;
   }
@@ -274,6 +304,7 @@ async function login() {
   }
   auth.user = data;
   save("auth", data);
+  signedInAccount = credentials.account;
   credentials.password = "";
   loginOpen.value = false;
   auth.patient = "";
@@ -295,6 +326,7 @@ async function logout() {
   }
   clear();
   auth.user = null;
+  signedInAccount = "";
   auth.patient = "";
   auth.pending = null;
   records.value = [];
@@ -471,7 +503,22 @@ watch(() => [route.fullPath, patientMember.value], async () => {
 onMounted(() => run(init));
 </script>
 <template>
-  <PatientHeader v-if="patientMember" :active="patientSection" :name="auth.user?.name" :busy="busy" @navigate="navigatePatient" @logout="run(logout)" />
+  <dialog ref="sessionDialog" class="session-dialog" role="alertdialog" aria-modal="true"
+    aria-labelledby="session-dialog-title" aria-describedby="session-dialog-message" @close="loginNotice = null">
+    <template v-if="loginNotice">
+      <div class="session-dialog-heading">
+        <span aria-hidden="true">!</span>
+        <h2 id="session-dialog-title">{{ loginNotice.expired ? "登录已过期" : "需要登录" }}</h2>
+      </div>
+      <p id="session-dialog-message">{{ loginNotice.message }}</p>
+      <div class="session-dialog-actions">
+        <button type="button" class="ghost" @click="sessionDialog?.close()">稍后</button>
+        <button type="button" class="session-dialog-primary" autofocus @click="continueLogin">{{ loginNotice.expired ? "重新登录" : "去登录" }}</button>
+      </div>
+    </template>
+  </dialog>
+  <PatientHeader v-if="patientMember" :active="patientSection" :name="auth.user?.name" :busy="busy"
+    :needs-relogin="needsRelogin" @navigate="navigatePatient" @logout="run(logout)" @relogin="openRelogin" />
   <header v-else class="system-header" :class="{ 'operator-header': operatorTitle }">
     <div class="shell bar">
       <div class="brand">
@@ -492,7 +539,8 @@ onMounted(() => run(init));
             </div>
           </div>
         </details>
-        <span v-if="auth.user" class="account-name"><b>{{ auth.user.name }}</b><small v-if="operatorTitle">{{ operatorTitle }}</small></span
+        <button v-if="needsRelogin" type="button" class="ghost" @click="openRelogin">重新登录</button>
+        <span v-else-if="auth.user" class="account-name"><b>{{ auth.user.name }}</b><small v-if="operatorTitle">{{ operatorTitle }}</small></span
         ><button
           v-if="auth.user"
           class="ghost"
@@ -744,6 +792,15 @@ onMounted(() => run(init));
 </template>
 
 <style scoped>
+.session-dialog { position:fixed; inset:0; margin:auto; width:min(420px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; padding:24px; border:1px solid var(--line); border-radius:6px; color:var(--text); background:#fff; box-shadow:0 12px 48px rgb(31 35 41 / 18%); }
+.session-dialog::backdrop { background:rgb(31 35 41 / 38%); }
+.session-dialog-heading { display:flex; align-items:center; gap:12px; }
+.session-dialog-heading > span { display:grid; place-items:center; flex:0 0 32px; height:32px; border-radius:50%; background:var(--primary-tint); color:var(--primary); font-size:20px; font-weight:700; }
+#app .session-dialog h2 { margin:0; font-size:20px; }
+#app .session-dialog p { margin:12px 0 0; font-size:14px; overflow-wrap:anywhere; }
+.session-dialog-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-top:24px; }
+#app .session-dialog .session-dialog-primary { color:#fff; background:var(--primary); border-color:var(--primary); }
+#app .session-dialog .session-dialog-primary:hover { color:#fff; background:var(--text); border-color:var(--text); }
 .op-code { overflow-wrap: anywhere; }
 .appointment-reference { grid-column: span 2; min-width: 0; }
 .reference-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

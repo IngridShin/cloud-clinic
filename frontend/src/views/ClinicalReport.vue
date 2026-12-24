@@ -1,7 +1,7 @@
 <script setup>
 import "../clinical-workspace-v11.css";
 import { ref } from "vue";
-import { api, auth, money, fmt } from "../api/http";
+import { api, auth, money, fmt, isLoginNotice } from "../api/http";
 const campus = ref("east"),
   date = ref(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)),
   totals = ref(null),
@@ -32,7 +32,7 @@ async function run(kind) {
       );
     }
   } catch (e) {
-    err.value = (e.message || String(e)) + " 请重试查询。";
+    if (!isLoginNotice(e)) err.value = (e.message || String(e)) + " 请重试查询。";
   } finally {
     busy.value = false;
   }

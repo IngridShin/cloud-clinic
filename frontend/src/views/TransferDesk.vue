@@ -1,7 +1,7 @@
 <script setup>
 import "../clinical-workspace-v11.css";
 import { ref, onMounted } from "vue";
-import { api, fmt } from "../api/http";
+import { api, fmt, isLoginNotice } from "../api/http";
 const props = defineProps({ visit: Object, registrar: Boolean });
 const rows = ref([]),
   q = ref(""),
@@ -25,6 +25,7 @@ async function run(fn) {
   try {
     await fn();
   } catch (e) {
+    if (isLoginNotice(e)) return;
     failed.value = true;
     note.value = (e.message || String(e)) + " 可重试查询。";
   } finally {

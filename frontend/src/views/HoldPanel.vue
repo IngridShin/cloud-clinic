@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from "vue";
-import { api, query, auth, operation, fmt, money, day } from "../api/http";
+import { api, query, auth, operation, fmt, money, day, isLoginNotice } from "../api/http";
 const p = defineProps(["detail", "deps"]),
   emit = defineEmits(["changed"]);
 const dep = ref(p.detail.slot.departmentId),
@@ -29,7 +29,7 @@ async function run(fn) {
   try {
     await fn();
   } catch (e) {
-    note.value = e.message;
+    if (!isLoginNotice(e)) note.value = e.message;
     if (!auth.pending) emit("changed", p.detail.appointmentId);
   } finally {
     busy.value = false;

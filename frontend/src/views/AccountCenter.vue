@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from "vue";
-import { auth, api, query, fmt, day } from "../api/http";
+import { auth, api, query, fmt, day, isLoginNotice } from "../api/http";
 defineProps({showPeople: Boolean});
 const emit = defineEmits(["favorites", "record", "slot"]);
 const own = ref([]),
@@ -40,7 +40,7 @@ async function run(fn) {
   try {
     await fn();
   } catch (e) {
-    note.value = e.message;
+    if (!isLoginNotice(e)) note.value = e.message;
   } finally {
     busy.value = false;
   }
